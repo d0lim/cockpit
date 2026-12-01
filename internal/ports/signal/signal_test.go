@@ -24,6 +24,8 @@ var signalMutations = []porttest.Mutation{
 	{"metric-only fields do not constrain events and spans", "move unit, type and histogram back into the shared input struct", "red: an event whose type is a number is PORT_BAD_ARGS", "TestAnEventOrSpanCarryingTypeOrHistogramKeysIsStoredAsBefore"},
 	{"collector metric fields that do not form a valid set fall back to the name and value", "refuse the metric when its unit, type and histogram do not decode or validate", "red: a Prometheus-style counter type is PORT_BAD_ARGS", "TestCollectorMetricFieldsThatDoNotFormAValidSetAreDroppedAndTheNameAndValueAreStored"},
 	{"bodies are checked per kind", "skip the metric and span field checks", "red: a metric without a value is stored", "TestIncompleteBodiesAndUnknownMethodsAreBadArgs"},
+	{"the port carries a span's kind", "build SpanBody without Kind", "red: the stored span has no kind", "TestACollectorSpanKeepsItsKindAndAnUnknownOrMistypedKindIsBadArgs"},
+	{"span-only fields do not constrain metrics and events", "decode kind in the shared input struct", "red: an event whose kind is a number is PORT_BAD_ARGS", "TestACollectorSpanKeepsItsKindAndAnUnknownOrMistypedKindIsBadArgs"},
 }
 
 const planted = "PLANTED-cred-7f3a9c"
@@ -229,6 +231,30 @@ func TestIncompleteBodiesAndUnknownMethodsAreBadArgs(t *testing.T) {
 	}
 	if _, err := p.Call(context.Background(), "metric", raw(`{"name":"rows","value":0}`)); err != nil {
 		t.Fatalf("canary: a zero metric was refused: %v", err)
+	}
+}
+
+func TestACollectorSpanKeepsItsKindAndAnUnknownOrMistypedKindIsBadArgs(t *testing.T) {
+	s := stream(t)
+	p := &Port{Collector: "toy-db", Store: s}
+	refused := []string{
+		`{"traceId":"t1","name":"sync","start":"2026-10-12T07:00:00Z","status":"ok","kind":"sideways"}`,
+		`{"traceId":"t1","name":"sync","start":"2026-10-12T07:00:00Z","status":"ok","kind":2}`,
+	}
+	for _, in := range refused {
+		if _, err := p.Call(context.Background(), "span", raw(in)); codeOf(err) != engine.PortBadArgs {
+			t.Errorf("%s: %v", in, err)
+		}
+	}
+	if _, err := p.Call(context.Background(), "span", raw(`{"traceId":"t1","name":"sync","start":"2026-10-12T07:00:00Z","status":"ok","kind":"client"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Call(context.Background(), "event", raw(`{"body":"row","kind":3}`)); err != nil {
+		t.Fatalf("an event's kind key constrained it: %v", err)
+	}
+	got := read(t, s)
+	if len(refused) != 2 || len(got) != 2 || got[0].Span == nil || got[0].Span.Kind != contract.SpanKindClient || got[1].Event == nil {
+		t.Fatalf("refused %d, stored %+v", len(refused), got)
 	}
 }
 

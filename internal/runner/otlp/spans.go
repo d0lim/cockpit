@@ -6,6 +6,14 @@ import (
 	"github.com/d0lim/cockpit/internal/contract"
 )
 
+var spanKinds = map[tracev1.Span_SpanKind]contract.SpanKind{
+	tracev1.Span_SPAN_KIND_INTERNAL: contract.SpanKindInternal,
+	tracev1.Span_SPAN_KIND_SERVER:   contract.SpanKindServer,
+	tracev1.Span_SPAN_KIND_CLIENT:   contract.SpanKindClient,
+	tracev1.Span_SPAN_KIND_PRODUCER: contract.SpanKindProducer,
+	tracev1.Span_SPAN_KIND_CONSUMER: contract.SpanKindConsumer,
+}
+
 func spanSignals(td *tracev1.TracesData) ([]Signal, error) {
 	n := 0
 	for _, rs := range td.GetResourceSpans() {
@@ -52,6 +60,7 @@ func spanSignal(s *tracev1.Span, service string) Signal {
 			End:      stamp(s.GetEndTimeUnixNano()),
 			Status:   status,
 			Links:    links,
+			Kind:     spanKinds[s.GetKind()],
 		},
 	}
 }

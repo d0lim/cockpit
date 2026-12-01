@@ -389,6 +389,7 @@
     "signals[].seq": "integer",
     "signals[].span": "object|null, optional",
     "signals[].span.end": "string, optional",
+    "signals[].span.kind": "string, optional",
     "signals[].span.links": "array of object, optional",
     "signals[].span.links[].spanId": "string",
     "signals[].span.links[].traceId": "string",

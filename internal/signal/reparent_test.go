@@ -13,6 +13,7 @@ var reparentMutations = []porttest.Mutation{
 	{"a service span under a call's span id moves under the call span", "skip the Append of the moved spans in Reparent", "red: the service span keeps its w3c parent in reads and in the frozen copy", "TestAServiceSpanUnderACallSpanIDMovesUnderTheCallInReadsAndTheFrozenCopy"},
 	{"the moved revision outranks the receiver's line", "keep the stored rev on the moved span", "red: the original line read again wins back its w3c parent", "TestAServiceSpanUnderACallSpanIDMovesUnderTheCallInReadsAndTheFrozenCopy"},
 	{"only spans of the given trace move", "drop the trace comparison in Reparent", "red: the span of another trace moves under the call", "TestAServiceSpanUnderACallSpanIDMovesUnderTheCallInReadsAndTheFrozenCopy"},
+	{"the moved revision keeps every other field of the span", "build the moved span from its trace, name, times, status and links with the new parent", "red: the reparented server span reads no kind", "TestAReparentedRevisionKeepsItsKind"},
 }
 
 func TestReparentMutationRecordMatchesTestsInThisFile(t *testing.T) {
@@ -76,5 +77,19 @@ func TestAServiceSpanUnderACallSpanIDMovesUnderTheCallInReadsAndTheFrozenCopy(t 
 	}
 	if again, err := Reparent(s, runID, parents); err != nil || again != 0 {
 		t.Fatalf("a second pass moved %d: %v", again, err)
+	}
+}
+
+func TestAReparentedRevisionKeepsItsKind(t *testing.T) {
+	s := openAt(t, runDir(t), DefaultCaps(), masker(t))
+	server := serviceSpanUnder("w3c:00000000000000a1", runID, "w3c:00f067aa0ba902b7")
+	server.Span.Kind = contract.SpanKindServer
+	mustAppend(t, s, server)
+	if moved, err := Reparent(s, runID, CallParents(tracedCallResult("/orders"))); err != nil || moved != 1 {
+		t.Fatalf("moved %d: %v", moved, err)
+	}
+	got := readAll(t, s, 0).Signals
+	if len(got) != 1 || got[0].Span.ParentID != "call:order/place/1" || got[0].Span.Kind != contract.SpanKindServer {
+		t.Fatalf("read %+v", got)
 	}
 }

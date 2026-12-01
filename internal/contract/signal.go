@@ -34,6 +34,16 @@ const (
 	SpanStatusIncomplete SpanStatus = "incomplete"
 )
 
+type SpanKind string
+
+const (
+	SpanKindInternal SpanKind = "internal"
+	SpanKindServer   SpanKind = "server"
+	SpanKindClient   SpanKind = "client"
+	SpanKindProducer SpanKind = "producer"
+	SpanKindConsumer SpanKind = "consumer"
+)
+
 type ReservedAttrs struct {
 	Table  string `json:"table,omitempty"`
 	Status string `json:"status,omitempty"`
@@ -92,6 +102,7 @@ type SpanBody struct {
 	End      string     `json:"end,omitempty"`
 	Status   SpanStatus `json:"status"`
 	Links    []SpanLink `json:"links,omitempty"`
+	Kind     SpanKind   `json:"kind,omitempty"`
 }
 
 type Signal struct {
