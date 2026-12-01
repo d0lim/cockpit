@@ -115,6 +115,9 @@ func (a attribute) read(text string, kind contract.SpanKind) string {
 			return ""
 		}
 	}
+	if a.field == fieldPath && catchAll(text) {
+		return ""
+	}
 	return text
 }
 
@@ -184,4 +187,14 @@ func cut(name string) string {
 		return string(r[:nameLimit])
 	}
 	return name
+}
+
+func catchAll(path string) bool {
+	path, _, _ = strings.Cut(path, "?")
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "*" || seg == "**" || strings.HasPrefix(seg, "{*") {
+			return true
+		}
+	}
+	return false
 }

@@ -58,7 +58,7 @@ The call's **client span** is its caller side when that side is a runner call or
 
 ## The attributes the calls read
 
-Each field takes the first key in this table that has a value, in the order of the rows for that field. A value the field cannot read counts as none, such as a URL without a host or a status that is not a whole number from 100 to 599. The address is read from the client span only.
+Each field takes the first key in this table that has a value, in the order of the rows for that field. A value the field cannot read counts as none, such as a URL without a host or a status that is not a whole number from 100 to 599. A path with a segment `*`, `**` or `{*<name>}` is a catch-all route that names no route, so it counts as none too, and a server that forwards everything under one such route lets the path its caller sent show. The address is read from the client span only.
 
 | Key | Read for | Read as |
 |---|---|---|

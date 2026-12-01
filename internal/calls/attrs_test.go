@@ -86,6 +86,25 @@ func TestMethodAndStatusReadTheClientSpanFirstAndThePathReadsTheTargetFirst(t *t
 	}
 }
 
+func TestACatchAllRouteOfTheTargetLetsThePathTheCallerSentShow(t *testing.T) {
+	checked := 0
+	for _, route := range []string{"/console/**", "/console/*", "/files/{*rest}", "/console/**?x=1"} {
+		c := clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys?x=1"}, contract.Attrs{"uri": route, "http.target": "/console/keys/7"}, "", "")
+		if c.Path != "/console/keys/7" {
+			t.Fatalf("route %q: the next key of the target should win, got %q", route, c.Path)
+		}
+		c = clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys?x=1"}, contract.Attrs{"uri": route}, "", "")
+		if c.Path != "/console/keys" {
+			t.Fatalf("route %q: the caller's path should win, got %q", route, c.Path)
+		}
+		checked++
+	}
+	c := clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys"}, contract.Attrs{"uri": "/console/{id}/star*"}, "", "")
+	if c.Path != "/console/{id}/star*" || checked != 4 {
+		t.Fatalf("a route that only contains a star is a route: %q after %d catch-all routes", c.Path, checked)
+	}
+}
+
 func TestMethodAndPathFallBackToSpanNameWordsAndThenToTheCutName(t *testing.T) {
 	c := clientServer(t, nil, nil, "http post", "PATCH /entries/7?y=2 handler")
 	if c.Method != "POST" || c.Path != "/entries/7" {
