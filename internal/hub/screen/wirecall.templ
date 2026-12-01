@@ -9,9 +9,9 @@ templ wireCallPanel(st *state) {
 	if st.query.Get("call") != "" {
 		<section id={ wireCallPanelID } class="call-panel" aria-label="Picked call" data-panel>
 			if c, err := st.wireCall(); err != nil {
-				@wireCallProblem(st, "This call cannot be shown: "+err.Error())
+				@callProblem(st, "This call cannot be shown: "+err.Error())
 			} else if c == nil {
-				@wireCallProblem(st, "The call in this address is not a call number.")
+				@callProblem(st, "The call in this address is not a call number.")
 			} else {
 				@wireCallHead(st, *c)
 				<div class="call-body">
@@ -35,28 +35,12 @@ templ wireCallPanel(st *state) {
 	}
 }
 
-templ wireCallClose(st *state) {
-	<a class="close-x" href={ templ.SafeURL(st.callCloseHref()) } hx-swap={ keepPlace } data-panel-close aria-label="Close the picked call" title="Close (Esc)">×</a>
-}
-
-templ wireCallProblem(st *state, text string) {
-	<header class="call-head">
-		<div class="flex items-center gap-2">
-			<h2 class="text-sm font-semibold">Picked call</h2>
-			@wireCallClose(st)
-		</div>
-	</header>
-	<div class="call-body">
-		<p class="notice tone-bad">{ text }</p>
-	</div>
-}
-
 templ wireCallHead(st *state, c api.WireCallView) {
 	<header class="call-head">
 		<div class="flex items-start gap-2">
 			@methodTag(c.Head.Method)
-			<h2 class="call-path">{ orElse(c.Head.Path, "(path not kept)") }</h2>
-			@wireCallClose(st)
+			<h2 class="call-path">{ orElse(c.Head.Path, wireNoPath) }</h2>
+			@callClose(st)
 		</div>
 		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
 			if tone, text := callResult(headOfWire(c.Head)); true {
@@ -70,35 +54,8 @@ templ wireCallHead(st *state, c api.WireCallView) {
 			<span>·</span>
 			<span class="font-mono text-fg">{ c.Head.Caller } → { c.Head.Target }:{ itoa(c.Head.Port) }</span>
 		</p>
-		@wireCallStep(st, c)
+		@callStepLine(st, c.Flow, c.Step, callStepLead(headOfWire(c.Head).Tied), c.Take == wire.SuiteTake)
 	</header>
-}
-
-templ wireCallStep(st *state, c api.WireCallView) {
-	if c.Step == "" {
-		<p class="call-step" data-call-step>
-			<span class="call-step-lead">in</span>
-			<span>Outside any step</span>
-		</p>
-	} else if f, s := st.suiteStep(c.Flow, c.Step); true {
-		<a class="call-step" data-call-step href={ templ.SafeURL(st.flowHref(c.Flow, c.Step, "")) } title="Open this step">
-			<span class="call-step-lead">{ callStepLead(headOfWire(c.Head).Tied) }</span>
-			if s != nil && c.Take == wire.SuiteTake {
-				@statusMark(string(s.Status))
-			}
-			<span class="min-w-0">
-				<span class="block">
-					<span class="font-mono text-muted">{ c.Flow } › { c.Step }</span>
-					if s != nil && s.Title != "" {
-						<span class="ml-1 font-medium text-fg">{ s.Title }</span>
-					}
-				</span>
-				if f != nil && f.Title != "" {
-					<span class="block text-muted">{ f.Title }</span>
-				}
-			</span>
-		</a>
-	}
 }
 
 templ wireFieldList(fields []wireField) {

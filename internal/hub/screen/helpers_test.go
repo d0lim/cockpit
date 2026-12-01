@@ -50,6 +50,7 @@ type fakeSignals struct {
 	mu        sync.Mutex
 	list      []contract.Signal
 	destroyed bool
+	refused   bool
 }
 
 func (f *fakeSignals) add(s ...contract.Signal) {
@@ -66,6 +67,9 @@ func (f *fakeSignals) Read(_ string, req signal.ReadRequest) (signal.ReadRespons
 	defer f.mu.Unlock()
 	if f.destroyed {
 		return signal.ReadResponse{}, signal.ErrRunDestroyed
+	}
+	if f.refused {
+		return signal.ReadResponse{}, signal.ErrReadRefused
 	}
 	resp := signal.ReadResponse{Signals: []contract.Signal{}, Dropped: map[string]int64{}, Next: req.After}
 	for _, s := range f.list {

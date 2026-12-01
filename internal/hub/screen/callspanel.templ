@@ -1,0 +1,117 @@
+package screen
+
+import "github.com/d0lim/cockpit/internal/hub/api"
+
+templ callClose(st *state) {
+	<a class="close-x" href={ templ.SafeURL(st.callCloseHref()) } hx-swap={ keepPlace } data-panel-close aria-label="Close the picked call" title="Close (Esc)">×</a>
+}
+
+templ callProblem(st *state, text string) {
+	<header class="call-head">
+		<div class="flex items-center gap-2">
+			<h2 class="text-sm font-semibold">Picked call</h2>
+			@callClose(st)
+		</div>
+	</header>
+	<div class="call-body">
+		<p class="notice tone-bad">{ text }</p>
+	</div>
+}
+
+templ callStepLine(st *state, flow, step, lead string, mark bool) {
+	if step == "" {
+		<p class="call-step" data-call-step>
+			<span class="call-step-lead">in</span>
+			<span>Outside any step</span>
+		</p>
+	} else if f, s := st.suiteStep(flow, step); true {
+		<a class="call-step" data-call-step href={ templ.SafeURL(st.flowHref(flow, step, "")) } title="Open this step">
+			<span class="call-step-lead">{ lead }</span>
+			if s != nil && mark {
+				@statusMark(string(s.Status))
+			}
+			<span class="min-w-0">
+				<span class="block">
+					<span class="font-mono text-muted">{ flow } › { step }</span>
+					if s != nil && s.Title != "" {
+						<span class="ml-1 font-medium text-fg">{ s.Title }</span>
+					}
+				</span>
+				if f != nil && f.Title != "" {
+					<span class="block text-muted">{ f.Title }</span>
+				}
+			</span>
+		</a>
+	}
+}
+
+templ tracedCallPanel(st *state) {
+	if st.query.Get("call") != "" {
+		<section id={ tracedPanelID } class="call-panel" aria-label="Picked call" data-panel>
+			if c, err := st.tracedCall(); err != nil {
+				@callProblem(st, "This call cannot be shown: "+err.Error())
+			} else if c == nil {
+				@callProblem(st, "The call in this address is not a call number.")
+			} else if h := headOfTraced(c.Head, false); true {
+				@tracedCallHead(st, *c, h)
+				<div class="call-body">
+					<div class="call-part">
+						<h3>Why it is listed here</h3>
+						<p class="text-sm">
+							@badge(wireLinkTone(h.Link), string(h.Link))
+							<span class="ml-1">{ c.Why }</span>
+						</p>
+					</div>
+					<div class="call-part">
+						<h3>How its target was named</h3>
+						<p class="text-sm" data-named={ string(c.Head.Named) }>
+							@badge(ToneIdle, tracedNaming(c.Head.Named))
+							<span class="ml-1">Named by { tracedNamings[c.Head.Named] }.</span>
+						</p>
+					</div>
+					if c.Head.Span != "" || c.Head.Served != "" {
+						<p class="text-sm">
+							<a class="link" href={ templ.SafeURL(tracedSpanHref(st.run.ID, c.Head)) }>Open its span</a>
+						</p>
+					}
+					<p class="text-xs text-muted">Call { itoa64(c.Head.Seq) } · span status { string(c.Head.Outcome) }</p>
+				</div>
+			}
+		</section>
+	}
+}
+
+templ tracedCallHead(st *state, c api.TracedCallView, h callHead) {
+	<header class="call-head">
+		<div class="flex items-start gap-2">
+			<h2 class="call-path font-mono">{ h.Caller } → { h.Target }</h2>
+			@callClose(st)
+		</div>
+		<div class="flex items-start gap-2">
+			@methodTag(h.Method)
+			<span class="min-w-0 font-mono text-sm break-all">{ h.pathText() }</span>
+		</div>
+		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+			if tone, text := callResult(h); true {
+				@badge(tone, text)
+			}
+			<span>started { callStamp(h.Started) }</span>
+			<span>·</span>
+			if h.Open {
+				<span>not ended</span>
+			} else {
+				<span>ended { callStamp(h.Finished) }</span>
+			}
+			<span>·</span>
+			<span>took { callDuration(h) }</span>
+		</p>
+		if c.Head.Exec != "" {
+			<p class="call-step" data-call-step>
+				<span class="call-step-lead">in</span>
+				<span>exec <span class="font-mono">{ c.Head.Exec }</span></span>
+			</p>
+		} else {
+			@callStepLine(st, c.Flow, c.Step, callStepLead(h.Tied), true)
+		}
+	</header>
+}

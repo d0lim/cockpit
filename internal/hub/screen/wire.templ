@@ -36,28 +36,22 @@ templ wireRegion(st *state) {
 				}
 			</div>
 		} else {
-			@flowTreeNav(st.wireTree(v), wirePick(v))
+			@flowTreeNav(st.wireTree(v), scopePick(v.Scope, v.Flow, v.Step))
 			<div class="detail">
 				@wirePickHead(st, v)
 				for _, n := range wireNotes(v) {
 					<p class={ "notice", "tone-" + string(n.tone) }>{ n.text }</p>
 				}
+				<p class="text-sm">
+					<a class="link" href={ templ.SafeURL(st.twinHref("calls", v.Scope, v.Flow, v.Step)) } data-twin>Open in Calls</a>
+					<span class="text-xs text-muted">who called whom, read from the spans the services exported</span>
+				</p>
 				@wireTakes(st, v)
 				@wireRoutes(st, v)
 				@callCalls(st, wireList(v))
 			</div>
 		}
 	</section>
-}
-
-func wirePick(v api.WireView) treePick {
-	switch v.Scope {
-	case api.WireScopeStep:
-		return treePick{v.Flow, v.Step}
-	case api.WireScopeFlow:
-		return treePick{flow: v.Flow}
-	}
-	return treePick{}
 }
 
 templ wirePickHead(st *state, v api.WireView) {

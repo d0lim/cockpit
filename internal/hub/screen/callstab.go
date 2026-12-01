@@ -9,21 +9,23 @@ import (
 )
 
 const (
-	callsNoWire     = "Not recorded: this run was submitted without wire."
-	callsStepIdle   = "This step did not run, so it made no call."
-	callsFlowIdle   = "This flow did not run, so it made no call."
-	callsUnread     = "The record cannot be read now."
-	callsPending    = "The record is fixed when the run reaches its report."
-	callsNotStored  = "The record of the suite was not stored (<state>)."
-	callsNotTaken   = "No record of the suite was taken."
-	callsNotListed  = "The record does not list it."
-	callsStepSilent = "No call was recorded during this step."
-	callsFlowSilent = "No call was recorded during this flow."
+	callsNoWire    = "Not recorded: this run was submitted without wire."
+	callsStepIdle  = "This step did not run, so it made no call."
+	callsFlowIdle  = "This flow did not run, so it made no call."
+	callsRefused   = "Signal reads are refused for this run."
+	callsUnread    = "The spans cannot be read now."
+	wireUnread     = "The record cannot be read now."
+	wirePending    = "The record is fixed when the run reaches its report."
+	wireNotStored  = "The record of the suite was not stored (<state>)."
+	wireNotTaken   = "No record of the suite was taken."
+	wireNotListed  = "The record does not list it."
+	wireStepSilent = "No call was recorded during this step."
+	wireFlowSilent = "No call was recorded during this flow."
 )
 
 var callsLines = []string{
-	callsNoWire, callsStepIdle, callsFlowIdle, callsUnread, callsPending,
-	callsNotStored, callsNotTaken, callsNotListed, callsStepSilent, callsFlowSilent,
+	callsNoWire, callsStepIdle, callsFlowIdle, wireUnread, wirePending,
+	wireNotStored, wireNotTaken, wireNotListed, wireStepSilent, wireFlowSilent,
 }
 
 type callsTab struct {
@@ -67,9 +69,9 @@ func stepCalls(steps []api.WireStep, flow, step string) (int, bool) {
 }
 
 func (st *state) callsTab(f contract.FlowSummary, s *contract.FlowStep) callsTab {
-	idle, silent := callsFlowIdle, callsFlowSilent
+	idle, silent := callsFlowIdle, wireFlowSilent
 	if s != nil {
-		idle, silent = callsStepIdle, callsStepSilent
+		idle, silent = callsStepIdle, wireStepSilent
 	}
 	if !st.run.Wire {
 		return callsTab{why: callsNoWire}
@@ -80,18 +82,18 @@ func (st *state) callsTab(f contract.FlowSummary, s *contract.FlowStep) callsTab
 	v, err := st.suiteWire()
 	switch {
 	case err != nil:
-		return callsTab{why: callsUnread}
+		return callsTab{why: wireUnread}
 	case v.Status == api.WirePending:
-		return callsTab{why: callsPending}
+		return callsTab{why: wirePending}
 	case v.State != "" && v.State != wire.StateTaken:
-		return callsTab{why: strings.Replace(callsNotStored, "<state>", string(v.State), 1)}
+		return callsTab{why: strings.Replace(wireNotStored, "<state>", string(v.State), 1)}
 	case v.State == "":
-		return callsTab{why: callsNotTaken}
+		return callsTab{why: wireNotTaken}
 	}
 	n, listed := stepCalls(v.Steps, f.ID, stepID(s))
 	switch {
 	case !listed:
-		return callsTab{why: callsNotListed}
+		return callsTab{why: wireNotListed}
 	case n == 0:
 		return callsTab{counted: true, why: silent}
 	}

@@ -61,8 +61,8 @@ func TestTheCallsTabCountsTheCallsOfWhatRanAndSaysWhyItIsNotALinkOtherwise(t *te
 	cases := []struct{ path, want, absent string }{
 		{base + "/report/alpha?step=a1", `/wire?flow=alpha&amp;step=a1" class="subtab" title="What each server was asked, and what it answered">Calls <span class="subtab-count">3</span>`, "data-calls-why"},
 		{base + "/report/alpha", `/wire?flow=alpha&amp;scope=flow" class="subtab" title="What each server was asked, and what it answered">Calls <span class="subtab-count">7</span>`, "data-calls-why"},
-		{base + "/report/beta?step=b1", `aria-disabled="true" title="` + callsStepSilent + `">Calls<`, "/wire?flow=beta"},
-		{base + "/report/beta", `aria-disabled="true" title="` + callsFlowSilent + `">Calls<`, "/wire?flow=beta"},
+		{base + "/report/beta?step=b1", `aria-disabled="true" title="` + wireStepSilent + `">Calls<`, "/wire?flow=beta"},
+		{base + "/report/beta", `aria-disabled="true" title="` + wireFlowSilent + `">Calls<`, "/wire?flow=beta"},
 	}
 	for _, c := range cases {
 		_, _, body := f.get(c.path)
@@ -83,7 +83,7 @@ func TestACallsTabWithoutAStoredSuiteRecordSaysWhichStateTheRecordIsIn(t *testin
 	writeRunner(t, dir, "boom")
 	writeBundle(t, dir)
 	_, _, untaken := f.get("/runs/" + rid(1) + "/report/alpha?step=a1")
-	if !strings.Contains(untaken, callsNotTaken) || strings.Contains(untaken, "/wire?") {
+	if !strings.Contains(untaken, wireNotTaken) || strings.Contains(untaken, "/wire?") {
 		t.Fatal("a run that ended without a suite record links to its calls, or does not say so")
 	}
 	var sum contract.Summary
@@ -94,7 +94,7 @@ func TestACallsTabWithoutAStoredSuiteRecordSaysWhichStateTheRecordIsIn(t *testin
 	sum.Wire = &contract.WireStatus{State: contract.WireStateLost, Detail: "the recorder restarted"}
 	writeJSON(t, filepath.Join(dir, report.DirReport, report.FileSummary), sum)
 	_, _, lost := f.get("/runs/" + rid(1) + "/report/alpha?step=a1")
-	if !strings.Contains(lost, "The record of the suite was not stored (lost).") || strings.Contains(lost, callsNotTaken) {
+	if !strings.Contains(lost, "The record of the suite was not stored (lost).") || strings.Contains(lost, wireNotTaken) {
 		t.Fatal("a lost suite record is not named on the Calls tab")
 	}
 }

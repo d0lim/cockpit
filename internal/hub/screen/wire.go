@@ -45,33 +45,33 @@ func (st *state) wireView() (api.WireView, error) {
 	return st.s.d.Reader.Wire(st.run.ID, st.wireQuery())
 }
 
-type wireNote struct {
+type toneLine struct {
 	tone Tone
 	text string
 }
 
-func wireNotes(v api.WireView) []wireNote {
-	var out []wireNote
+func wireNotes(v api.WireView) []toneLine {
+	var out []toneLine
 	switch {
 	case v.Status == api.WirePending:
-		out = append(out, wireNote{ToneInfo, "The record is fixed when the run reaches its report."})
+		out = append(out, toneLine{ToneInfo, "The record is fixed when the run reaches its report."})
 	case v.Status == api.WireNone && v.State == "":
-		out = append(out, wireNote{ToneWarn, "This run ended without reaching its report, so no record was taken."})
+		out = append(out, toneLine{ToneWarn, "This run ended without reaching its report, so no record was taken."})
 	}
 	if v.State != "" && v.State != wire.StateTaken {
-		out = append(out, wireNote{ToneWarn, "The record of the suite was not stored (" + string(v.State) + "): " + v.Detail + "."})
+		out = append(out, toneLine{ToneWarn, "The record of the suite was not stored (" + string(v.State) + "): " + v.Detail + "."})
 	}
 	if v.Discarded {
-		out = append(out, wireNote{ToneWarn, "The redaction rescan discarded the report bundle. This record is kept outside it and still opens."})
+		out = append(out, toneLine{ToneWarn, "The redaction rescan discarded the report bundle. This record is kept outside it and still opens."})
 	}
 	if v.Record != nil && v.Record.WithheldCalls > 0 {
-		out = append(out, wireNote{ToneWarn, callCount(v.Record.WithheldCalls) + " failed the check that nothing secret remains, so only the caller, target, method, status and times were kept."})
+		out = append(out, toneLine{ToneWarn, callCount(v.Record.WithheldCalls) + " failed the check that nothing secret remains, so only the caller, target, method, status and times were kept."})
 	}
 	if v.Record != nil && v.Record.CallsDropped > 0 {
-		out = append(out, wireNote{ToneWarn, callCount(v.Record.CallsDropped) + " did not fit the record and are missing from it."})
+		out = append(out, toneLine{ToneWarn, callCount(v.Record.CallsDropped) + " did not fit the record and are missing from it."})
 	}
 	if silent := silentRoutes(v.Routes); len(silent) > 0 {
-		out = append(out, wireNote{ToneInfo, "No call went through " + strings.Join(silent, ", ") + ". A service reaches a route only through its address variable, so check that its address reads it."})
+		out = append(out, toneLine{ToneInfo, "No call went through " + strings.Join(silent, ", ") + ". A service reaches a route only through its address variable, so check that its address reads it."})
 	}
 	return out
 }
@@ -86,25 +86,25 @@ func silentRoutes(routes []api.WireRouteCalls) []string {
 	return out
 }
 
-func (st *state) wireRunNote() (wireNote, bool) {
+func (st *state) wireRunNote() (toneLine, bool) {
 	if !st.run.Wire {
-		return wireNote{ToneIdle, wireNoRecord}, true
+		return toneLine{ToneIdle, wireNoRecord}, true
 	}
 	const lead = "This run's service calls passed through the wire recorder. "
 	s, err := st.s.d.Reader.WireStanding(st.run.ID)
 	switch {
 	case err != nil:
-		return wireNote{ToneInfo, lead + "Its record cannot be read now."}, true
+		return toneLine{ToneInfo, lead + "Its record cannot be read now."}, true
 	case s.Status == api.WirePending:
-		return wireNote{ToneInfo, lead + "The record is fixed at the report."}, true
+		return toneLine{ToneInfo, lead + "The record is fixed at the report."}, true
 	case s.State == wire.StateTaken:
-		return wireNote{ToneInfo, lead + "The record is stored."}, true
+		return toneLine{ToneInfo, lead + "The record is stored."}, true
 	case s.State != "":
-		return wireNote{ToneWarn, lead + "The record of the suite is " + string(s.State) + ": " + s.Detail + "."}, true
+		return toneLine{ToneWarn, lead + "The record of the suite is " + string(s.State) + ": " + s.Detail + "."}, true
 	case s.Status == api.WireReady:
-		return wireNote{ToneInfo, lead + "The takes of its execs are stored."}, true
+		return toneLine{ToneInfo, lead + "The takes of its execs are stored."}, true
 	}
-	return wireNote{ToneWarn, lead + "No record was taken."}, true
+	return toneLine{ToneWarn, lead + "No record was taken."}, true
 }
 
 func wireStepOn(v api.WireView, s api.WireStep) bool {

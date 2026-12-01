@@ -187,16 +187,10 @@ func stepTook(_ string, s contract.FlowStep) string {
 func (st *state) stepTree(pick treePick) flowTree {
 	pane := st.pane()
 	return buildTree(st.treeFlows(), st.only(), pick, treeLinks{
-		flow: func(flow string) string { return st.flowHref(flow, "", pane) },
-		step: func(flow, step string) string { return st.flowHref(flow, step, pane) },
-		filter: func(only string) string {
-			set := map[string][]string{"only": nil}
-			if only != "" {
-				set["only"] = []string{only}
-			}
-			return st.href(set)
-		},
-		meta: stepTook,
+		flow:   func(flow string) string { return st.flowHref(flow, "", pane) },
+		step:   func(flow, step string) string { return st.flowHref(flow, step, pane) },
+		filter: st.onlyHref,
+		meta:   stepTook,
 	})
 }
 
@@ -250,25 +244,30 @@ func (st *state) wireTree(v api.WireView) flowTree {
 	for _, s := range v.Steps {
 		calls[treePick{s.Flow, s.Step}] = s.Calls()
 	}
-	pick := treePick{}
-	switch v.Scope {
-	case api.WireScopeStep:
-		pick = treePick{v.Flow, v.Step}
-	case api.WireScopeFlow:
-		pick = treePick{flow: v.Flow}
-	}
-	t := buildTree(flows, st.only(), pick, treeLinks{
-		flow: st.callFlowHref,
-		step: func(flow, step string) string { return st.callStepHref(flow, step) },
-		filter: func(only string) string {
-			set := map[string][]string{"only": nil}
-			if only != "" {
-				set["only"] = []string{only}
-			}
-			return st.href(set)
-		},
-		meta: func(flow string, s contract.FlowStep) string { return callsShort(calls[treePick{flow, s.ID}]) },
+	t := buildTree(flows, st.only(), scopePick(v.Scope, v.Flow, v.Step), treeLinks{
+		flow:   st.callFlowHref,
+		step:   func(flow, step string) string { return st.callStepHref(flow, step) },
+		filter: st.onlyHref,
+		meta:   func(flow string, s contract.FlowStep) string { return callsShort(calls[treePick{flow, s.ID}]) },
 	})
 	t.outside = &treeOutside{href: st.callOutsideHref(), calls: v.Outside, on: v.Scope == api.WireScopeOutside}
 	return t
+}
+
+func scopePick(scope, flow, step string) treePick {
+	switch scope {
+	case api.WireScopeStep:
+		return treePick{flow, step}
+	case api.WireScopeFlow:
+		return treePick{flow: flow}
+	}
+	return treePick{}
+}
+
+func (st *state) onlyHref(only string) string {
+	set := map[string][]string{"only": nil}
+	if only != "" {
+		set["only"] = []string{only}
+	}
+	return st.href(set)
 }

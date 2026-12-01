@@ -226,7 +226,7 @@ func TestCallsAreOfferedOnlyForAFlowOrAStepThatRan(t *testing.T) {
 	f := newFixture(t)
 	base := liveFlows(t, f)
 	f.seed(runMeta(1, lifecycle.State{Phase: lifecycle.Testing, Env: lifecycle.EnvUp}, doneUp, wireRun))
-	if _, _, ran := f.get(base + "/beta?step=b1"); !strings.Contains(ran, callsPending) || strings.Contains(ran, "/wire?") {
+	if _, _, ran := f.get(base + "/beta?step=b1"); !strings.Contains(ran, wirePending) || strings.Contains(ran, "/wire?") {
 		t.Fatal("a step of a run still testing links to calls its record does not hold yet, or does not say why")
 	}
 	if _, _, skipped := f.get(base + "/beta?step=b2"); !strings.Contains(skipped, callsStepIdle) || strings.Contains(skipped, "/wire?") || !strings.Contains(skipped, ">Source<") {
