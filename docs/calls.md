@@ -14,7 +14,7 @@ The hub derives the calls and their ties from the run's signal stream each time 
 
 A **runner-started trace** is the run trace, whose id is the run id, or an exec trace `<run id>/exec/<name>`. Only the runner starts these traces: a service span joins one only through a request that carries the runner's `traceparent` ([trace context](signals.md#trace-context)), sent by the runner or passed on by the services in between.
 
-A span is known by its trace and its id, because every exec trace repeats the ids `step:` and `call:`. A parent is looked up in the span's own trace, and a link in the trace it names. The calls read the winning revision of each span ([reads](signals.md#reads)).
+A span is known by its trace and its id, because every exec trace repeats the ids `step:` and `call:`. A parent is looked up in the span's own trace, and a link in the trace it names. A link keeps the `w3c:` form of its trace id while the span's own trace id is mapped ([OTLP signals](signals.md#otlp-signals)), so a link that names `w3c:<tracectx.TraceID(run id)>` is looked up in the run trace, and one that names `w3c:<tracectx.ExecTraceID(run id, name)>` in the exec trace `<run id>/exec/<name>`. The calls read the winning revision of each span ([reads](signals.md#reads)).
 
 A parent `w3c:<id>` that equals the `spanId` attribute of a `call:` span in the same trace reads as that `call:` span. The report rewrites such parents to `call:<flow>/<step>/<n>` (`signal.Reparent`), so the calls are the same before and after it.
 
@@ -35,7 +35,7 @@ A span is a target side by the first rule of this table that holds:
 
 Any other span is no target side. A span whose parent is a span of its own service is inner work of that service, unless rule 3 holds. A caller side with several target sides makes one call for each.
 
-A runner call, or a `client` or `producer` span, makes one call of its own, with no target side, when neither it nor any span below it in its own service is the caller side of a call above. A client span that wraps a second client span, or an internal span that sent the request, therefore makes no second call.
+A runner call, or a `client` or `producer` span, makes one call of its own, with no target side, when neither it nor any span below it in its own service is the caller side of a call above, and no span below it in its own service is a `client` or `producer` span. A client span that wraps a second client span, or an internal span that sent the request, therefore makes no second call, and only the innermost client span of a request whose target exports no span makes one.
 
 | The span | The call |
 |---|---|
@@ -58,7 +58,7 @@ The call's **client span** is its caller side when that side is a runner call or
 
 ## The attributes the calls read
 
-Each field takes the first key in this table that has a value, in the order of the rows for that field. The address is read from the client span only.
+Each field takes the first key in this table that has a value, in the order of the rows for that field. A value the field cannot read counts as none, such as a URL without a host or a status that is not a whole number from 100 to 599. The address is read from the client span only.
 
 | Key | Read for | Read as |
 |---|---|---|
