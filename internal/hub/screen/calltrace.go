@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/d0lim/cockpit/internal/hub/api"
 	"github.com/d0lim/cockpit/internal/wire"
 )
 
@@ -192,7 +191,7 @@ func (d *traceDraw) labels(n *callNode, x float64) {
 		tag = "↖#" + itoa64(h.Parent) + " "
 	}
 	room := max(int((traceLabels-x-spare)/callCharWidth), 14) - len([]rune(h.Method)) - 1 - len([]rune(tag))
-	d.text(callText{X: x, Y: d.y + 12, Tag: tag, Text: h.Method + " " + callShortPath(h.Path, room)})
+	d.text(callText{X: x, Y: d.y + 12, Tag: tag, Text: h.Method + " " + h.shortPath(room)})
 	route := callLaneName(h.Caller) + " → " + h.Target
 	if h.Root != "" {
 		route += " · " + h.Root
@@ -222,9 +221,9 @@ func (d *traceDraw) bar(n *callNode) {
 	d.duration(h, callMillis(n))
 }
 
-func (d *traceDraw) duration(h api.WireHead, ms float64) {
+func (d *traceDraw) duration(h callHead, ms float64) {
 	text := callMs(ms)
-	if h.Status == 0 || h.Status >= 400 {
+	if h.Failed {
 		text = callStatusText(h) + " " + text
 	}
 	d.text(callText{X: traceWidth - 6, Y: d.y + 18, Text: text, Class: callResultClass(h), Anchor: "end"})

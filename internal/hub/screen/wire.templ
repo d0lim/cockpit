@@ -44,7 +44,7 @@ templ wireRegion(st *state) {
 				}
 				@wireTakes(st, v)
 				@wireRoutes(st, v)
-				@wireCalls(st, v)
+				@callCalls(st, wireList(v))
 			</div>
 		}
 	</section>
@@ -126,87 +126,6 @@ templ wireRoutes(st *state, v api.WireView) {
 			}
 		</nav>
 	}
-}
-
-templ wireCalls(st *state, v api.WireView) {
-	@callViewBar(st, v)
-	if st.callViewName() == callViewCalls {
-		@wireCallRows(st, v)
-	} else if len(v.Calls) > 0 {
-		@callDiagram(st.callScene(v))
-		@callLegend()
-	}
-	if v.Total > v.Limit {
-		<nav class="flex items-center gap-3 text-sm" aria-label="Pages">
-			if v.Offset > 0 {
-				<a class="link" href={ templ.SafeURL(st.callOffsetHref(v.Offset - v.Limit)) }>Earlier calls</a>
-			}
-			if v.Offset+v.Limit < v.Total {
-				<a class="link" href={ templ.SafeURL(st.callOffsetHref(v.Offset + v.Limit)) }>Later calls</a>
-			}
-		</nav>
-	}
-}
-
-templ wireCallRows(st *state, v api.WireView) {
-	if linked, timed := callRows(v.Calls); true {
-		if len(linked) > 0 {
-			@callTable(st, callBands(v, linked))
-		}
-		if len(timed) > 0 {
-			<div class="space-y-2 opacity-70">
-				<h4 class="text-xs font-semibold text-muted">{ wireTimedHeading(v) }</h4>
-				@callTable(st, callBands(v, timed))
-			</div>
-		}
-	}
-}
-
-templ callTable(st *state, rows []callRow) {
-	<div class="card overflow-x-auto p-0">
-		<table class="grid-table">
-			<thead>
-				<tr><th>Time</th><th>Call</th><th>Result</th><th>Took</th></tr>
-			</thead>
-			<tbody>
-				for _, r := range rows {
-					if r.band != "" {
-						<tr class="row-band" data-band>
-							<td colspan="4">{ r.band }</td>
-						</tr>
-					}
-					<tr class={ templ.KV("row-on", st.query.Get("call") == itoa64(r.head.Seq)) } data-seq={ itoa64(r.head.Seq) } data-link={ string(r.head.Link) } data-depth={ itoa(r.head.Depth) } if st.query.Get("call") == itoa64(r.head.Seq) { data-scroll-here={ callScrollKey(r.head.Seq) } }>
-						<td class="font-mono text-xs whitespace-nowrap text-muted">{ r.offset }</td>
-						<td class="w-full font-mono text-xs">
-							<div class={ callIndent(r.head.Depth) }>
-								<a class="link break-all" href={ templ.SafeURL(st.callPickHref(r.head.Seq)) } hx-swap={ keepPlace }>{ r.head.Method } { orElse(r.head.Path, "(path not kept)") }</a>
-								if r.head.Link == "time" || r.head.Link == "background" {
-									<span class="ml-1 font-sans">
-										@badge(ToneIdle, string(r.head.Link))
-									</span>
-								}
-								<div class="mt-0.5 text-[11px] text-muted">
-									if r.head.Depth > 0 {
-										<span>↳ </span>
-									}
-									{ r.head.Caller } → { r.head.Target }
-								</div>
-							</div>
-						</td>
-						<td class="whitespace-nowrap">
-							if tone, text := callResult(r.head); true {
-								@badge(tone, text)
-							}
-							if r.head.Status != 0 && r.head.Outcome != "answered" {
-								<span class="ml-1 text-xs text-muted">{ wireOutcomes[r.head.Outcome] }</span>
-							}
-						</td>
-						<td class="text-xs whitespace-nowrap text-muted">{ callDuration(r.head) }</td>
-					</tr>
-				}
-			</tbody>
-		</table>
-	</div>
 }
 
 templ wireRunNotice(st *state) {

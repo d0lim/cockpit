@@ -1,8 +1,6 @@
 package screen
 
-import "github.com/d0lim/cockpit/internal/hub/api"
-
-templ callViewBar(st *state, v api.WireView) {
+templ callViewBar(st *state, l callList) {
 	<div class="flex flex-wrap items-center gap-2">
 		<nav class="seg" aria-label="Views">
 			for _, name := range callViewNames {
@@ -15,17 +13,19 @@ templ callViewBar(st *state, v api.WireView) {
 				<a href={ templ.SafeURL(st.callTiesHref(true)) } class={ templ.KV("seg-on", st.callTiedOnly()) } hx-swap={ keepPlace }>Tied to the step</a>
 			</nav>
 		}
-		<span class="text-xs text-muted">{ wirePageText(v) }</span>
-		if st.callViewName() != callViewCalls && len(v.Calls) > 0 {
-			<button type="button" class="pill ml-auto" data-copy={ callMermaid(st.callModel(v)) }>Copy as Mermaid</button>
+		<span class="text-xs text-muted">{ callPageText(l) }</span>
+		if st.callViewName() != callViewCalls && len(l.heads) > 0 {
+			<button type="button" class="pill ml-auto" data-copy={ callMermaid(st.callModel(l)) }>Copy as Mermaid</button>
 		}
 	</div>
 }
 
-templ callLegend() {
+templ callLegend(nested bool) {
 	<p class="wire-legend">
 		<span class="wire-key wire-key-exact">proven by a span</span>
-		<span class="wire-key wire-key-nested">inferred from timing</span>
+		if nested {
+			<span class="wire-key wire-key-nested">inferred from timing</span>
+		}
 		<span class="wire-key wire-key-background">background work</span>
 		<span class="wire-key wire-key-time">same time only</span>
 	</p>

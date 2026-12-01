@@ -76,13 +76,6 @@ func wireNotes(v api.WireView) []wireNote {
 	return out
 }
 
-func callCount(n int) string {
-	if n == 1 {
-		return "1 call"
-	}
-	return itoa(n) + " calls"
-}
-
 func silentRoutes(routes []api.WireRouteCalls) []string {
 	var out []string
 	for _, r := range routes {
@@ -118,36 +111,8 @@ func wireStepOn(v api.WireView, s api.WireStep) bool {
 	return v.Scope == api.WireScopeStep && v.Flow == s.Flow && v.Step == s.Step
 }
 
-func (st *state) callStepHref(s api.WireStep) string {
-	return st.href(map[string][]string{"flow": {s.Flow}, "step": {s.Step}, "scope": nil, "offset": nil, "call": nil, "open": nil})
-}
-
-func (st *state) callOutsideHref() string {
-	return st.href(map[string][]string{"scope": {api.WireScopeOutside}, "flow": nil, "step": nil, "offset": nil, "call": nil, "open": nil})
-}
-
 func (st *state) wireTakeHref(take string) string {
 	return st.href(map[string][]string{"take": {take}, "flow": nil, "step": nil, "scope": nil, "target": nil, "offset": nil, "call": nil, "open": nil})
-}
-
-func (st *state) callTargetHref(target string) string {
-	set := map[string][]string{"target": nil, "offset": nil, "call": nil, "open": nil}
-	if target != "" {
-		set["target"] = []string{target}
-	}
-	return st.href(set)
-}
-
-func (st *state) callPickHref(seq int64) string {
-	return st.href(map[string][]string{"call": {strconv.FormatInt(seq, 10)}})
-}
-
-func (st *state) callCloseHref() string {
-	return st.href(map[string][]string{"call": nil})
-}
-
-func callScrollKey(seq int64) string {
-	return "call-" + strconv.FormatInt(seq, 10)
 }
 
 func wireTakeOrder(takes []string) []string {
@@ -163,10 +128,6 @@ func wireTakeRank(take string) int {
 		return 0
 	}
 	return 1
-}
-
-func (st *state) callOffsetHref(offset int) string {
-	return st.href(map[string][]string{"offset": {itoa(max(offset, 0))}, "call": nil, "open": nil})
 }
 
 func wireStepHeading(v api.WireView) (string, string) {
@@ -187,95 +148,6 @@ func wireStepHeading(v api.WireView) (string, string) {
 	return s.Flow + " › " + s.Step, s.Title
 }
 
-func wirePageText(v api.WireView) string {
-	if v.Total == 0 {
-		return "No calls here."
-	}
-	if len(v.Calls) == 0 {
-		return "Past the last of " + itoa(v.Total) + " calls."
-	}
-	return "Calls " + itoa(v.Offset+1) + " to " + itoa(v.Offset+len(v.Calls)) + " of " + itoa(v.Total)
-}
-
-type callRow struct {
-	head   api.WireHead
-	offset string
-	band   string
-}
-
-func wireTimedHeading(v api.WireView) string {
-	if v.Scope == api.WireScopeFlow {
-		return "During this flow, not tied to its steps"
-	}
-	return "During this step, not tied to it"
-}
-
-func callBands(v api.WireView, rows []callRow) []callRow {
-	if v.Scope != api.WireScopeFlow {
-		return rows
-	}
-	titles := wireStepTitles(v)
-	for i := range rows {
-		if i > 0 && rows[i].head.Step == rows[i-1].head.Step {
-			continue
-		}
-		rows[i].band = "Outside any step"
-		if s := rows[i].head.Step; s != "" {
-			rows[i].band = callStepLabel(titles, s)
-		}
-	}
-	return rows
-}
-
-func callRows(calls []api.WireHead) (linked, timed []callRow) {
-	if len(calls) == 0 {
-		return nil, nil
-	}
-	first := calls[0].Started
-	row := func(c api.WireHead) callRow {
-		ms := c.Started.Sub(first).Milliseconds()
-		return callRow{head: c, offset: "+" + durationText(&ms)}
-	}
-	shown := map[int64]bool{}
-	for _, c := range calls {
-		shown[c.Seq] = api.WireLinkTied(c.Link)
-	}
-	children := map[int64][]api.WireHead{}
-	var roots []api.WireHead
-	for _, c := range calls {
-		switch {
-		case c.Link == wire.LinkTime || c.Link == wire.LinkBackground:
-			timed = append(timed, row(c))
-		case c.Parent != 0 && shown[c.Parent]:
-			children[c.Parent] = append(children[c.Parent], c)
-		default:
-			roots = append(roots, c)
-		}
-	}
-	var walk func(c api.WireHead)
-	walk = func(c api.WireHead) {
-		linked = append(linked, row(c))
-		for _, child := range children[c.Seq] {
-			walk(child)
-		}
-	}
-	for _, c := range roots {
-		walk(c)
-	}
-	return linked, timed
-}
-
-var callIndents = []string{"", "pl-4", "pl-8", "pl-12", "pl-16"}
-
-func callIndent(depth int) string { return callIndents[min(depth, len(callIndents)-1)] }
-
-func callDuration(h api.WireHead) string {
-	if h.Outcome == wire.OutcomeIncomplete && h.DurationMs == 0 {
-		return durationText(nil)
-	}
-	return durationText(&h.DurationMs)
-}
-
 var wireOutcomes = map[wire.Outcome]string{
 	wire.OutcomeAnswered:   "answered",
 	wire.OutcomeNoUpstream: "no upstream",
@@ -283,16 +155,23 @@ var wireOutcomes = map[wire.Outcome]string{
 	wire.OutcomeIncomplete: "incomplete",
 }
 
-func callResult(h api.WireHead) (Tone, string) {
-	switch {
-	case h.Status == 0:
-		return ToneWarn, wireOutcomes[h.Outcome]
-	case h.Status >= 400:
-		return ToneBad, itoa(h.Status)
-	}
-	return ToneOK, itoa(h.Status)
-}
-
 func itoa64(n int64) string { return strconv.FormatInt(n, 10) }
 
 func callStamp(t time.Time) string { return t.Local().Format("01-02 15:04:05.000") }
+
+func wireStepTitles(v api.WireView) map[string]string {
+	titles := map[string]string{}
+	for _, s := range v.Steps {
+		if s.Flow == v.Flow && s.Title != "" {
+			titles[s.Step] = s.Title
+		}
+	}
+	return titles
+}
+
+func wireList(v api.WireView) callList {
+	return callList{
+		heads: wireHeads(v.Calls), flow: v.Scope == api.WireScopeFlow, nested: true, titles: wireStepTitles(v),
+		total: v.Total, offset: v.Offset, limit: v.Limit,
+	}
+}

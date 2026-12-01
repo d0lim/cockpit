@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/d0lim/cockpit/internal/hub/api"
 )
 
 const (
@@ -50,7 +48,7 @@ func callSequence(m callModel, links callLinks) callScene {
 	d.scene = callScene{Label: "Sequence of the calls", Width: seqGutter + seqLane*float64(len(lanes)), HeadHeight: seqHead}
 	for i, name := range lanes {
 		d.lane[name] = seqGutter + seqLane*(float64(i)+0.5)
-		d.headName(name)
+		d.headName(name, m.laneLabel(name))
 	}
 	events := seqEvents(m)
 	band, last, seen := "", 0.0, false
@@ -101,10 +99,10 @@ func seqEvents(m callModel) []seqEvent {
 	return events
 }
 
-func (d *seqDraw) headName(name string) {
-	x, text := d.lane[name], callLaneName(name)
+func (d *seqDraw) headName(name, text string) {
+	x := d.lane[name]
 	lines := []string{text}
-	if cut := strings.LastIndex(text[:min(len(text), seqLaneCap)], "-"); len(text) > seqLaneCap && cut > 0 {
+	if cut := strings.LastIndexAny(text[:min(len(text), seqLaneCap)], " -"); len(text) > seqLaneCap && cut > 0 {
 		lines = []string{text[:cut+1], callCut(text[cut+1:], seqLaneCap)}
 	} else if len(text) > seqLaneCap {
 		lines = []string{callCut(text, seqLaneCap)}
@@ -221,7 +219,7 @@ func (d *seqDraw) label(m callModel, n *callNode, x, y float64) {
 		tag = "↖#" + itoa64(h.Parent) + " "
 	}
 	room := max(int((d.scene.Width-x-spare)/callCharWidth), 14) - len([]rune(h.Method)) - 1 - len([]rune(tag))
-	d.text(callText{X: x, Y: y, Tag: tag, Text: h.Method + " " + callShortPath(h.Path, room), Class: "wire-halo"})
+	d.text(callText{X: x, Y: y, Tag: tag, Text: h.Method + " " + h.shortPath(room), Class: "wire-halo"})
 	if n.fold != nil {
 		d.text(callText{X: d.scene.Width - 6, Y: y, Text: "×" + itoa(len(n.fold)), Note: " every " + callMs(callFoldEvery(n.fold)), Class: "wire-fold wire-halo", Anchor: "end", Href: d.links.unfold(h.Seq)})
 	}
@@ -267,8 +265,8 @@ func (d *seqDraw) reply(n *callNode, y float64) {
 	d.text(t)
 }
 
-func callResultClass(h api.WireHead) string {
-	if h.Status == 0 || h.Status >= 400 {
+func callResultClass(h callHead) string {
+	if h.Failed {
 		return "wire-bad wire-small wire-halo"
 	}
 	return "wire-dim wire-small wire-halo"

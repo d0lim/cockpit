@@ -259,7 +259,7 @@ func (st *state) wireTree(v api.WireView) flowTree {
 	}
 	t := buildTree(flows, st.only(), pick, treeLinks{
 		flow: st.callFlowHref,
-		step: func(flow, step string) string { return st.callStepHref(api.WireStep{Flow: flow, Step: step}) },
+		step: func(flow, step string) string { return st.callStepHref(flow, step) },
 		filter: func(only string) string {
 			set := map[string][]string{"only": nil}
 			if only != "" {

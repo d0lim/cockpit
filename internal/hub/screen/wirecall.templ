@@ -59,10 +59,10 @@ templ wireCallHead(st *state, c api.WireCallView) {
 			@wireCallClose(st)
 		</div>
 		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-			if tone, text := callResult(c.Head); true {
+			if tone, text := callResult(headOfWire(c.Head)); true {
 				@badge(tone, text)
 			}
-			<span>{ callDuration(c.Head) }</span>
+			<span>{ callDuration(headOfWire(c.Head)) }</span>
 			if !c.Call.Withheld {
 				<span>·</span>
 				<span>{ wireSize(c.Call.Request.Size) } sent, { wireSize(c.Call.Response.Size) } back</span>
@@ -80,9 +80,9 @@ templ wireCallStep(st *state, c api.WireCallView) {
 			<span class="call-step-lead">in</span>
 			<span>Outside any step</span>
 		</p>
-	} else if f, s := st.callStep(c); true {
+	} else if f, s := st.suiteStep(c.Flow, c.Step); true {
 		<a class="call-step" data-call-step href={ templ.SafeURL(st.flowHref(c.Flow, c.Step, "")) } title="Open this step">
-			<span class="call-step-lead">{ callStepLead(c.Head) }</span>
+			<span class="call-step-lead">{ callStepLead(headOfWire(c.Head).Tied) }</span>
 			if s != nil && c.Take == wire.SuiteTake {
 				@statusMark(string(s.Status))
 			}

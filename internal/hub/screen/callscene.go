@@ -3,8 +3,6 @@ package screen
 import (
 	"slices"
 	"strconv"
-
-	"github.com/d0lim/cockpit/internal/hub/api"
 )
 
 const callCharWidth = 6.35
@@ -61,11 +59,11 @@ type callLinks struct {
 
 func callNum(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
 
-func callHitLabel(h api.WireHead) string {
-	return "Call " + itoa64(h.Seq) + ": " + h.Caller + " to " + h.Target + ", " + h.Method + " " + orElse(h.Path, "(path not kept)") + ", " + callStatusText(h)
+func callHitLabel(h callHead) string {
+	return "Call " + itoa64(h.Seq) + ": " + h.Caller + " to " + h.Target + ", " + h.Method + " " + h.pathText() + ", " + callStatusText(h)
 }
 
-func (s *callScene) hit(l callLinks, h api.WireHead, y, height float64) {
+func (s *callScene) hit(l callLinks, h callHead, y, height float64) {
 	on := l.picked == h.Seq
 	here := on && !slices.ContainsFunc(s.Hits, func(o callHit) bool { return o.Here })
 	s.Hits = append(s.Hits, callHit{Seq: h.Seq, Y: y, H: height, On: on, Here: here, Href: l.call(h.Seq), Label: callHitLabel(h)})

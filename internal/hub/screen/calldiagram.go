@@ -47,32 +47,9 @@ func (st *state) callUnfoldHref(seq int64) string {
 	return st.href(map[string][]string{"open": open})
 }
 
-func (st *state) callModel(v api.WireView) callModel {
-	m := newCallModel(v.Calls, st.callTiedOnly(), v.Scope == api.WireScopeFlow, st.callOpened())
-	m.titles = wireStepTitles(v)
-	return m
-}
-
-func wireStepTitles(v api.WireView) map[string]string {
-	titles := map[string]string{}
-	for _, s := range v.Steps {
-		if s.Flow == v.Flow && s.Title != "" {
-			titles[s.Step] = s.Title
-		}
-	}
-	return titles
-}
-
 func (st *state) callLinks() callLinks {
 	picked, _ := strconv.ParseInt(st.query.Get("call"), 10, 64)
 	return callLinks{picked: picked, call: st.callPickHref, unfold: st.callUnfoldHref}
-}
-
-func (st *state) callScene(v api.WireView) callScene {
-	if st.callViewName() == callViewTrace {
-		return callTrace(st.callModel(v), st.callLinks())
-	}
-	return callSequence(st.callModel(v), st.callLinks())
 }
 
 func callViewLabel(name string) string {

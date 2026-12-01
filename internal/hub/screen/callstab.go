@@ -118,24 +118,10 @@ func (st *state) stepCallsNote(flow string, s contract.FlowStep) string {
 	return callsShort(n)
 }
 
-func callsShort(n int) string {
-	if n == 0 {
-		return "no calls"
-	}
-	return callCount(n)
-}
-
-func (st *state) callStep(c api.WireCallView) (*contract.FlowSummary, *contract.FlowStep) {
-	f := findFlow(st.treeFlows(), c.Flow)
+func (st *state) suiteStep(flow, step string) (*contract.FlowSummary, *contract.FlowStep) {
+	f := findFlow(st.treeFlows(), flow)
 	if f == nil {
 		return nil, nil
 	}
-	return f, pickedStep(*f, c.Step)
-}
-
-func callStepLead(h api.WireHead) string {
-	if api.WireLinkTied(h.Link) {
-		return "in"
-	}
-	return "during"
+	return f, pickedStep(*f, step)
 }

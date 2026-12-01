@@ -45,10 +45,10 @@ func eventOrder(m callModel) string {
 }
 
 func TestAnInnerCallIsAskedAndAnsweredBetweenItsParentsRequestAndAnswer(t *testing.T) {
-	m := newCallModel([]api.WireHead{
+	m := newCallModel(wireHeads([]api.WireHead{
 		wireHead(1, callRunner, "orders", "/a", 0, 20, 21, wire.LinkExact),
 		child(wireHead(2, "orders", "ledger", "/b", 5, 10, 11, wire.LinkTraced), 1),
-	}, false, false, nil)
+	}), false, false, nil)
 	if got := eventOrder(m); got != "ask1 ask2 answer2 answer1" {
 		t.Fatalf("events %s", got)
 	}
@@ -63,15 +63,15 @@ func TestARepeatedCallFoldsUnderItsParentAndOpensOnRequest(t *testing.T) {
 		from := float64(10 + i*10)
 		calls = append(calls, child(wireHead(int64(i+2), "orders", "ledger", fmt.Sprintf("/poll/%d", i), from, from+1, from+2, wire.LinkTraced), 1))
 	}
-	folded := newCallModel(calls, false, false, nil)
+	folded := newCallModel(wireHeads(calls), false, false, nil)
 	if len(folded.nodes) != 2 || len(folded.nodes[1].fold) != 4 || callFoldEvery(folded.nodes[1].fold) != 10 {
 		t.Fatalf("folded %+v", folded.nodes)
 	}
-	opened := newCallModel(calls, false, false, map[int64]bool{2: true})
+	opened := newCallModel(wireHeads(calls), false, false, map[int64]bool{2: true})
 	if len(opened.nodes) != 5 || opened.nodes[1].fold != nil {
 		t.Fatalf("opened %d nodes", len(opened.nodes))
 	}
-	two := newCallModel(calls[:3], false, false, nil)
+	two := newCallModel(wireHeads(calls[:3]), false, false, nil)
 	if len(two.nodes) != 3 {
 		t.Fatalf("canary: two repeats stay apart, got %d nodes", len(two.nodes))
 	}
@@ -83,7 +83,7 @@ func TestAFailedCallIsNotFoldedWithTheCallsThatPassed(t *testing.T) {
 		calls = append(calls, wireHead(int64(i+1), "orders", "ledger", "/a", float64(i), float64(i)+.5, float64(i)+.6, wire.LinkTime))
 	}
 	calls[1].Status = 503
-	if m := newCallModel(calls, false, false, nil); len(m.nodes) != 3 {
+	if m := newCallModel(wireHeads(calls), false, false, nil); len(m.nodes) != 3 {
 		t.Fatalf("nodes %d", len(m.nodes))
 	}
 }
@@ -94,16 +94,16 @@ func TestTiedOnlyLeavesOutBackgroundAndTimeCallsAndTheirMark(t *testing.T) {
 		wireHead(2, "orders", "ledger", "/b", 1, 2, 3, wire.LinkBackground),
 		wireHead(3, "worker", "ledger", "/c", 1, 2, 3, wire.LinkTime),
 	}
-	if m := newCallModel(calls, true, false, nil); len(m.nodes) != 1 || m.nodes[0].head.Seq != 1 {
+	if m := newCallModel(wireHeads(calls), true, false, nil); len(m.nodes) != 1 || m.nodes[0].head.Seq != 1 {
 		t.Fatalf("tied only %d", len(m.nodes))
 	}
-	if m := newCallModel(calls, false, false, nil); len(m.nodes) != 3 {
+	if m := newCallModel(wireHeads(calls), false, false, nil); len(m.nodes) != 3 {
 		t.Fatalf("canary: all calls %d", len(m.nodes))
 	}
 }
 
 func TestAParentOutsideTheSelectionIsNamedOnTheCall(t *testing.T) {
-	m := newCallModel([]api.WireHead{child(wireHead(2, "orders", "ledger", "/b", 0, 1, 2, wire.LinkTraced), 77)}, false, false, nil)
+	m := newCallModel(wireHeads([]api.WireHead{child(wireHead(2, "orders", "ledger", "/b", 0, 1, 2, wire.LinkTraced), 77)}), false, false, nil)
 	for name, scene := range map[string]callScene{"sequence": callSequence(m, noLinks()), "trace": callTrace(m, noLinks())} {
 		found := false
 		for _, text := range scene.Texts {
@@ -118,13 +118,13 @@ func TestAParentOutsideTheSelectionIsNamedOnTheCall(t *testing.T) {
 func TestTheTraceSortsRootsByWhatStartedThem(t *testing.T) {
 	bg := wireHead(4, "orders", "ledger", "/d", 3, 4, 5, wire.LinkBackground)
 	bg.Root = "task reconcile"
-	m := newCallModel([]api.WireHead{
+	m := newCallModel(wireHeads([]api.WireHead{
 		wireHead(1, callRunner, "orders", "/a", 0, 5, 6, wire.LinkExact),
 		wireHead(2, "gateway", "orders", "/b", 1, 2, 3, wire.LinkTime),
 		child(wireHead(3, "orders", "ledger", "/c", 2, 3, 4, wire.LinkTraced), 2),
 		bg, wireHead(5, "worker", "ledger", "/e", 4, 5, 6, wire.LinkTime),
 		child(wireHead(6, "orders", "mail", "/f", 5, 6, 7, wire.LinkTraced), 99),
-	}, false, false, nil)
+	}), false, false, nil)
 	var groups []string
 	joined := ""
 	for _, text := range callTrace(m, noLinks()).Texts {
@@ -142,10 +142,10 @@ func TestTheTraceSortsRootsByWhatStartedThem(t *testing.T) {
 }
 
 func TestTheTraceAxisFoldsIdleTimeAndKeepsOrder(t *testing.T) {
-	m := newCallModel([]api.WireHead{
+	m := newCallModel(wireHeads([]api.WireHead{
 		wireHead(1, callRunner, "orders", "/a", 0, 10, 10, wire.LinkExact),
 		wireHead(2, callRunner, "ledger", "/b", 60000, 60010, 60010, wire.LinkExact),
-	}, false, false, nil)
+	}), false, false, nil)
 	axis := newTraceAxis(m)
 	first, second := axis.x(10), axis.x(60000)
 	if len(axis.segments) != 2 || second-first != traceBreak {
@@ -169,7 +169,7 @@ func TestTheMermaidTextEscapesWhatWouldEndAStatement(t *testing.T) {
     p2-)p1: GET /t
     p1--xp2: no upstream · 2ms
 `
-	if got := callMermaid(newCallModel([]api.WireHead{first, late}, false, false, nil)); got != want {
+	if got := callMermaid(newCallModel(wireHeads([]api.WireHead{first, late}), false, false, nil)); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
@@ -184,7 +184,7 @@ func TestAFlowIsCutIntoStepsAndARepeatStaysInItsStep(t *testing.T) {
 		}
 		calls = append(calls, h)
 	}
-	m := newCallModel(calls, false, true, nil)
+	m := newCallModel(wireHeads(calls), false, true, nil)
 	if len(m.nodes) != 2 {
 		t.Fatalf("each step keeps its own fold: %d nodes", len(m.nodes))
 	}

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/d0lim/cockpit/internal/hub/api"
 	"github.com/d0lim/cockpit/internal/wire"
 )
 
@@ -26,7 +25,7 @@ var (
 )
 
 type callNode struct {
-	head  api.WireHead
+	head  callHead
 	start float64
 	reply float64
 	end   float64
@@ -36,10 +35,11 @@ type callNode struct {
 }
 
 type callModel struct {
-	nodes  []*callNode
-	shown  map[int64]*callNode
-	flow   bool
-	titles map[string]string
+	nodes    []*callNode
+	shown    map[int64]*callNode
+	flow     bool
+	titles   map[string]string
+	untraced map[string]bool
 }
 
 func callStepLabel(titles map[string]string, step string) string {
@@ -51,8 +51,8 @@ func callStepLabel(titles map[string]string, step string) string {
 
 func callMillis(n *callNode) float64 { return n.end - n.start }
 
-func newCallModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool) callModel {
-	m := callModel{shown: map[int64]*callNode{}, flow: flow}
+func newCallModel(calls []callHead, tiedOnly, flow bool, open map[int64]bool) callModel {
+	m := callModel{shown: map[int64]*callNode{}, flow: flow, untraced: map[string]bool{}}
 	if len(calls) == 0 {
 		return m
 	}
@@ -65,7 +65,10 @@ func newCallModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool
 	var kept []*callNode
 	bySeq := map[int64]*callNode{}
 	for _, c := range calls {
-		if tiedOnly && !api.WireLinkTied(c.Link) {
+		if c.Untraced {
+			m.untraced[c.Target] = true
+		}
+		if tiedOnly && !c.Tied {
 			continue
 		}
 		n := &callNode{head: c, start: float64(c.Started.Sub(base)) / 1e6}
@@ -174,6 +177,13 @@ func callLaneName(name string) string {
 	return name
 }
 
+func (m callModel) laneLabel(name string) string {
+	if m.untraced[name] {
+		return callLaneName(name) + " ·"
+	}
+	return callLaneName(name)
+}
+
 func callMs(ms float64) string {
 	switch {
 	case ms < 1:
@@ -186,28 +196,29 @@ func callMs(ms float64) string {
 	return strconv.FormatFloat(ms/1000, 'f', 1, 64) + "s"
 }
 
-func callEvidence(h api.WireHead) string {
+func callEvidence(h callHead) string {
 	class := "wire-ev-" + string(h.Link)
-	if h.Status == 0 || h.Status >= 400 {
+	if h.Failed {
 		class += " wire-failed"
 	}
 	return class
 }
 
-func callHollow(h api.WireHead) bool {
+func callHollow(h callHead) bool {
 	return h.Link == wire.LinkTime || h.Link == wire.LinkBackground || h.Link == wire.LinkNone
 }
 
-func callStatusText(h api.WireHead) string {
+func callStatusText(h callHead) string {
 	if h.Status == 0 {
-		return wireOutcomes[h.Outcome]
+		return h.Word
 	}
 	return itoa(h.Status)
 }
 
-func callShortPath(path string, room int) string {
+func (h callHead) shortPath(room int) string {
+	path := h.Path
 	if path == "" {
-		return "(path not kept)"
+		return h.NoPath
 	}
 	runes := []rune(path)
 	if len(runes) <= room {

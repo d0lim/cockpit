@@ -3,8 +3,6 @@ package screen
 import (
 	"strconv"
 	"strings"
-
-	"github.com/d0lim/cockpit/internal/hub/api"
 )
 
 var callMermaidText = strings.NewReplacer("#", "#35;", ";", "#59;", "%", "#37;", "\r", " ", "\n", " ")
@@ -16,7 +14,7 @@ func callMermaid(m callModel) string {
 	alias := make(map[string]string, len(lanes))
 	for i, name := range lanes {
 		alias[name] = "p" + strconv.Itoa(i)
-		b.WriteString("    participant " + alias[name] + " as " + callMermaidText.Replace(callLaneName(name)) + "\n")
+		b.WriteString("    participant " + alias[name] + " as " + callMermaidText.Replace(m.laneLabel(name)) + "\n")
 	}
 	span := ""
 	if len(lanes) > 1 {
@@ -41,15 +39,15 @@ func callMermaid(m callModel) string {
 	return b.String()
 }
 
-func callMermaidArrow(h api.WireHead) string {
+func callMermaidArrow(h callHead) string {
 	if callHollow(h) {
 		return "-)"
 	}
 	return "->>"
 }
 
-func callMermaidReply(h api.WireHead) string {
-	if h.Status == 0 {
+func callMermaidReply(h callHead) string {
+	if h.Status == 0 && h.Failed {
 		return "--x"
 	}
 	return "-->>"
@@ -57,7 +55,7 @@ func callMermaidReply(h api.WireHead) string {
 
 func callMermaidLabel(n *callNode) string {
 	h := n.head
-	label := h.Method + " " + orElse(h.Path, "(path not kept)")
+	label := h.Method + " " + h.pathText()
 	if n.fold != nil {
 		label += " ×" + itoa(len(n.fold)) + " every " + callMs(callFoldEvery(n.fold))
 	}
