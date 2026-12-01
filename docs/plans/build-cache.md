@@ -45,7 +45,7 @@ Findings that shape the design:
 
 ## Checklist
 
-- [ ] Docs first: `docs/harness.md` (cache references, the build call's working directory), `docs/sealing.md` (usage, the gate), `docs/hub.md` (action input `build-cache`).
+- [x] Docs first: `docs/harness.md` (cache references, the build call's working directory), `docs/sealing.md` (usage, the gate), `docs/hub.md` (action input `build-cache`). Evidence: the docs commit that follows the plan. Writing them settled four rules the decisions left to the implementation, each checked on Docker Desktop (Compose 5.6.1) before it was written down. The references are tagged `!override`, so a commit's own `cache_to` cannot write beside the gated cache: `docker compose config` printed only the run's references for a service that declared its own `cache_from` and `cache_to`. Compose accepts the service names `..`, `a.b` and `app.next`, so only names of letters, digits, `_` and `-` get references. The build stage locks the directory, because two headless runs may share it and one could swap in the other's unscanned files. A file counts as old only at `blobs/sha256/<hex>` when the old cache holds the same path and the new file hashes to `<hex>`, so the gate does not trust a name; `index.json`, `oci-layout` and `cache.lock` are always scanned.
 - [ ] `cockpit run --build-cache <dir>`: parse, refuse a path with `,` or `=`, harness references for services that declare `build`, build call run from the cache directory.
 - [ ] The gate with allow and deny tests and a mutation record.
 - [ ] Action input `build-cache`, restore and save.
