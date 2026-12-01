@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -23,6 +24,9 @@ var actionMutations = []porttest.Mutation{
 	{"the action passes a declaration only when its input names one", "add --declaration .cockpit/project.yaml to every cockpit run in action-run.sh", "red: the run with the empty input passes --declaration", "TestTheActionPassesTheDeclarationOnlyWhenItsInputNamesOneAndTheSummaryNamesIt"},
 	{"the job summary names the declaration the run read", "drop the Declaration row from action-summary.jq", "red: the summary of the alt run does not name .cockpit/alt.yaml", "TestTheActionPassesTheDeclarationOnlyWhenItsInputNamesOneAndTheSummaryNamesIt"},
 	{"the job summary names the declaration meta.json records, not the input", "pass COCKPIT_DECLARATION_FILE to action-summary.jq without reading meta.json in action-run.sh", "red: the summary names the input .cockpit/alt.yaml when meta.json records .cockpit/recorded.yaml", "TestTheJobSummaryNamesTheDeclarationTheRunRecordedInItsMetadata"},
+	{"the action passes the build cache only when its input says true", "add --build-cache to every cockpit run in action-run.sh", "red: the run with the input false passes --build-cache", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
+	{"the action gives a cache key only when the run left an index.json", "write build-cache-hash even when no index.json exists in action-run.sh", "red: the run that left no index.json outputs a key", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
+	{"the cache key follows the index files", "hash a constant instead of the index files in action-run.sh", "red: two runs with different index files give the same key", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
 }
 
 func TestActionMutationRecordMatchesTestsInThisFileBothWays(t *testing.T) {
@@ -115,6 +119,9 @@ func runAction(t *testing.T, cockpitScript string, leftover bool, env ...string)
 	t.Helper()
 	bin, work, project := t.TempDir(), t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(bin, "cockpit"), []byte(cockpitScript), 0o755)
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		writeFile(t, filepath.Join(bin, "sha256sum"), []byte(shasumWrapper), 0o755)
+	}
 	archive := filepath.Join(work, "cockpit-run.tar.gz")
 	if leftover {
 		writeFile(t, archive, []byte("an earlier step's archive"), 0o644)
@@ -191,5 +198,41 @@ func TestTheJobSummaryNamesTheDeclarationTheRunRecordedInItsMetadata(t *testing.
 	_, summary = runAction(t, recordsWith(`{"id":"r"}`), false, "COCKPIT_DECLARATION_FILE=.cockpit/alt.yaml")
 	if !strings.Contains(summary, "| Declaration | `.cockpit/project.yaml` |") || strings.Contains(summary, ".cockpit/alt.yaml") {
 		t.Fatalf("a meta.json without a declaration does not read as the default:\n%s", summary)
+	}
+}
+
+var buildCacheHash = regexp.MustCompile(`(?m)^build-cache-hash=([0-9a-f]{16})$`)
+
+func TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles(t *testing.T) {
+	leaves := func(index string) string {
+		return "#!/usr/bin/env bash\necho \"args=$*\" >> \"$GITHUB_OUTPUT\"\n" +
+			"while [[ $# -gt 0 ]]; do if [[ $1 = --build-cache ]]; then mkdir -p \"$2/app\" \"$2/worker\"; echo '" + index + "' > \"$2/app/index.json\"; echo '{}' > \"$2/worker/index.json\"; fi; shift; done\n"
+	}
+	key := func(out string) string {
+		if m := buildCacheHash.FindStringSubmatch(out); m != nil {
+			return m[1]
+		}
+		return ""
+	}
+	first, _ := runAction(t, leaves(`{"manifests":"a"}`), false, "COCKPIT_BUILD_CACHE=true")
+	again, _ := runAction(t, leaves(`{"manifests":"a"}`), false, "COCKPIT_BUILD_CACHE=true")
+	other, _ := runAction(t, leaves(`{"manifests":"b"}`), false, "COCKPIT_BUILD_CACHE=true")
+	if !strings.Contains(first, "/cockpit-build-cache") || !strings.Contains(first, " --build-cache ") || key(first) == "" {
+		t.Fatalf("canary: the input true passes no cache or gives no key:\n%s", first)
+	}
+	if key(again) != key(first) || key(other) == key(first) || key(other) == "" {
+		t.Fatalf("keys %q %q %q: the same index files must give the same key and other ones another", key(first), key(again), key(other))
+	}
+	for _, value := range []string{"false", ""} {
+		got, _ := runAction(t, leaves(`{}`), false, "COCKPIT_BUILD_CACHE="+value)
+		if !strings.Contains(got, "args=run --project") || strings.Contains(got, "--build-cache") || strings.Contains(got, "build-cache-hash") {
+			t.Fatalf("the input %q passes the cache or gives a key:\n%s", value, got)
+		}
+	}
+	dropped := "#!/usr/bin/env bash\necho \"args=$*\" >> \"$GITHUB_OUTPUT\"\n" +
+		"while [[ $# -gt 0 ]]; do if [[ $1 = --build-cache ]]; then mkdir -p \"$2\"; : > \"$2/.lock\"; fi; shift; done\n"
+	got, _ := runAction(t, dropped, false, "COCKPIT_BUILD_CACHE=true")
+	if !strings.Contains(got, " --build-cache ") || strings.Contains(got, "build-cache-hash") {
+		t.Fatalf("a run that left no index.json gives a key:\n%s", got)
 	}
 }

@@ -22,10 +22,20 @@ fi
 if [[ -n "${COCKPIT_DECLARATION_FILE:-}" ]]; then
   args+=(--declaration "$COCKPIT_DECLARATION_FILE")
 fi
+cache="$RUNNER_TEMP/cockpit-build-cache"
+if [[ "${COCKPIT_BUILD_CACHE:-false}" = true ]]; then
+  args+=(--build-cache "$cache")
+fi
 
 code=0
 cockpit "${args[@]}" || code=$?
 echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+if [[ "${COCKPIT_BUILD_CACHE:-false}" = true ]]; then
+  hash="$(cd "$cache" 2>/dev/null && export LC_ALL=C && shopt -s nullglob && indexes=(*/index.json) && ((${#indexes[@]})) && sha256sum "${indexes[@]}" | sha256sum | cut -c1-16)"
+  if [[ -n "$hash" ]]; then
+    echo "build-cache-hash=$hash" >> "$GITHUB_OUTPUT"
+  fi
+fi
 if [[ "$preexisting" = 0 && -f "$archive" ]]; then
   echo "archive=$archive" >> "$GITHUB_OUTPUT"
 fi

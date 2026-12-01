@@ -57,6 +57,8 @@ jobs:
           test "$VERDICT" = passed
           test "$EXIT_CODE" = 0
           tar -tzf "$ARCHIVE" | grep -q '/report/summary.json$'
+          test -f "$RUNNER_TEMP/cockpit-build-cache/app/index.json"
+          test -z "$(find "$RUNNER_TEMP/cockpit-build-cache" -maxdepth 1 -name '*.next')"
       - id: alt
         uses: ./
         with:
