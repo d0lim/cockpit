@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"github.com/d0lim/cockpit/internal/hub/sse"
 	"github.com/d0lim/cockpit/internal/hub/ticker"
 	"github.com/d0lim/cockpit/internal/report"
-	"github.com/d0lim/cockpit/internal/signal"
 )
 
 type Reader struct{ a *api }
@@ -142,46 +140,6 @@ func (r *Reader) Source(id, file string) (SourceView, error) {
 	view.Text = string(data)
 	view.Lines = strings.Count(view.Text, "\n") + 1
 	return view, nil
-}
-
-func (r *Reader) Signals(id string, after int64, limit int) (SignalsView, error) {
-	v, err := r.a.runByID(id)
-	if err != nil {
-		return SignalsView{}, err
-	}
-	if r.a.d.Signals == nil {
-		return SignalsView{}, &Problem{Status: http.StatusConflict, Code: CodeNotAvailable, Message: "this hub has no signal store"}
-	}
-	req := signal.ReadRequest{After: after, Limit: min(limit, maxSignalRead)}
-	resp, err := r.a.d.Signals.Read(v.ID, req)
-	if errors.Is(err, signal.ErrRunDestroyed) {
-		return r.frozenSignals(v.ID, req)
-	}
-	if errors.Is(err, signal.ErrReadRefused) {
-		return SignalsView{}, &Problem{Status: http.StatusConflict, Code: CodeReadRefused, Message: "signal reads are refused for this run"}
-	}
-	if err != nil {
-		return SignalsView{}, err
-	}
-	return SignalsView{ReadResponse: resp, Source: SourceLive, Collectors: r.Collectors(v.ID)}, nil
-}
-
-func (r *Reader) frozenSignals(id string, req signal.ReadRequest) (SignalsView, error) {
-	_, dir, err := r.run(id)
-	if err != nil {
-		return SignalsView{}, err
-	}
-	if r.a.d.Mask == nil {
-		return SignalsView{}, &Problem{Status: http.StatusConflict, Code: CodeNotAvailable, Message: "no run masker: the frozen signals are not served"}
-	}
-	resp, err := signal.ReadFrozen(filepath.Join(dir, report.DirReport), r.a.d.Mask(id), req)
-	if errors.Is(err, signal.ErrNoFrozenCopy) {
-		return SignalsView{}, notFound("the run was destroyed and its report bundle holds no frozen signals")
-	}
-	if err != nil {
-		return SignalsView{}, err
-	}
-	return SignalsView{ReadResponse: resp, Source: SourceBundle, Collectors: []CollectorState{}}, nil
 }
 
 func (r *Reader) Collectors(id string) []CollectorState {
