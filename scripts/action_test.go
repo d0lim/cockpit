@@ -27,6 +27,7 @@ var actionMutations = []porttest.Mutation{
 	{"the action passes the build cache only when its input says true", "add --build-cache to every cockpit run in action-run.sh", "red: the run with the input false passes --build-cache", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
 	{"the action gives a cache key only when the run left an index.json", "write build-cache-hash even when no index.json exists in action-run.sh", "red: the run that left no index.json outputs a key", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
 	{"the cache key follows the index files", "hash a constant instead of the index files in action-run.sh", "red: two runs with different index files give the same key", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
+	{"the action gives no cache key while a next directory is left", "drop the compgen check for *.next in action-run.sh", "red: the run that left app.next outputs a key", "TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFiles"},
 }
 
 func TestActionMutationRecordMatchesTestsInThisFileBothWays(t *testing.T) {
@@ -234,5 +235,11 @@ func TestTheActionPassesTheBuildCacheOnlyWhenItsInputIsTrueAndKeysItByTheIndexFi
 	got, _ := runAction(t, dropped, false, "COCKPIT_BUILD_CACHE=true")
 	if !strings.Contains(got, " --build-cache ") || strings.Contains(got, "build-cache-hash") {
 		t.Fatalf("a run that left no index.json gives a key:\n%s", got)
+	}
+	stuck := "#!/usr/bin/env bash\necho \"args=$*\" >> \"$GITHUB_OUTPUT\"\n" +
+		"while [[ $# -gt 0 ]]; do if [[ $1 = --build-cache ]]; then mkdir -p \"$2/app\" \"$2/app.next\"; echo '{}' > \"$2/app/index.json\"; echo '{}' > \"$2/app.next/index.json\"; fi; shift; done\n"
+	got, _ = runAction(t, stuck, false, "COCKPIT_BUILD_CACHE=true")
+	if !strings.Contains(got, " --build-cache ") || strings.Contains(got, "build-cache-hash") {
+		t.Fatalf("a run that left app.next gives a key:\n%s", got)
 	}
 }

@@ -30,7 +30,7 @@ fi
 code=0
 cockpit "${args[@]}" || code=$?
 echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-if [[ "${COCKPIT_BUILD_CACHE:-false}" = true ]]; then
+if [[ "${COCKPIT_BUILD_CACHE:-false}" = true ]] && ! compgen -G "$cache/*.next" > /dev/null; then
   hash="$(cd "$cache" 2>/dev/null && export LC_ALL=C && shopt -s nullglob && indexes=(*/index.json) && ((${#indexes[@]})) && sha256sum "${indexes[@]}" | sha256sum | cut -c1-16)"
   if [[ -n "$hash" ]]; then
     echo "build-cache-hash=$hash" >> "$GITHUB_OUTPUT"

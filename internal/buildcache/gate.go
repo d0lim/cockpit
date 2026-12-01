@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -24,13 +25,26 @@ var (
 )
 
 type gatekeeper struct {
+	ctx  context.Context
 	root *os.Root
 	find mask.Finder
 	res  Result
 }
 
-func gate(root *os.Root, find mask.Finder) Result {
-	g := &gatekeeper{root: root, find: find}
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+func gate(ctx context.Context, root *os.Root, find mask.Finder) Result {
+	g := &gatekeeper{ctx: ctx, root: root, find: find}
 	services, err := nextServices(root)
 	if err != nil {
 		g.drop("", ".", err.Error())
@@ -110,7 +124,7 @@ func (g *gatekeeper) reused(service, rel, p string) bool {
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(h, ctxReader{g.ctx, f}); err != nil {
 		return false
 	}
 	return hex.EncodeToString(h.Sum(nil)) == m[1]
@@ -122,7 +136,7 @@ func (g *gatekeeper) scan(p string) string {
 		return "cannot be opened: " + err.Error()
 	}
 	defer f.Close()
-	br := bufio.NewReader(f)
+	br := bufio.NewReader(ctxReader{g.ctx, f})
 	head, _ := br.Peek(len(zstdMagic))
 	var r io.Reader = br
 	switch {

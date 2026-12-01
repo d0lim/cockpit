@@ -1,7 +1,6 @@
 package mask
 
 import (
-	"errors"
 	"io"
 	"strings"
 )
@@ -42,6 +41,18 @@ func (f Finder) holds(text string) bool {
 	return int(kept) != len(text)
 }
 
+func fill(r io.Reader, buf []byte) (int, error) {
+	n := 0
+	for n < len(buf) {
+		m, err := r.Read(buf[n:])
+		n += m
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
 func (f Finder) In(r io.Reader) (bool, error) {
 	if f.found == nil {
 		return false, nil
@@ -50,12 +61,12 @@ func (f Finder) In(r io.Reader) (bool, error) {
 	buf := make([]byte, keep+findWindow)
 	carried := 0
 	for {
-		n, err := io.ReadFull(r, buf[carried:])
+		n, err := fill(r, buf[carried:])
 		window := buf[:carried+n]
 		if n > 0 && f.holds(string(window)) {
 			return true, nil
 		}
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		if err == io.EOF {
 			return false, nil
 		}
 		if err != nil {

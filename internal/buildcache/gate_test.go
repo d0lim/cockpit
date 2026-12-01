@@ -182,6 +182,15 @@ func TestAnOldBlobIsNotScannedButANewFileAtItsPathWhoseBytesMissItsNameIs(t *tes
 	}
 }
 
+func cut(t *testing.T) []byte {
+	t.Helper()
+	whole := gz(t, strings.Repeat("usr/lib/layer-file ", 4096))
+	if _, err := gzip.NewReader(bytes.NewReader(whole[:len(whole)/2])); err != nil {
+		t.Fatalf("canary: the cut stream has no readable gzip header: %v", err)
+	}
+	return whole[:len(whole)/2]
+}
+
 func TestAZstdBlobALinkAndABrokenGzipStreamCountAsAHit(t *testing.T) {
 	d := newCache(t, oldApp)
 	clean := exports(t, d, tree{"app.next/blobs/sha256/new1": gz(t, "clean"), "app.next/index.json": []byte(`{}`)})
@@ -195,6 +204,7 @@ func TestAZstdBlobALinkAndABrokenGzipStreamCountAsAHit(t *testing.T) {
 	cases := map[string]func(context.Context) error{
 		"zstd":        exports(t, d, tree{"app.next/blobs/sha256/z": append([]byte{0x28, 0xb5, 0x2f, 0xfd}, "frame"...)}),
 		"broken gzip": exports(t, d, tree{"app.next/blobs/sha256/g": append([]byte{0x1f, 0x8b}, "not a gzip stream"...)}),
+		"cut gzip":    exports(t, d, tree{"app.next/blobs/sha256/c": cut(t)}),
 		"link":        link,
 	}
 	hits := 0
@@ -206,8 +216,8 @@ func TestAZstdBlobALinkAndABrokenGzipStreamCountAsAHit(t *testing.T) {
 			hits++
 		}
 	}
-	if hits != 3 {
-		t.Fatalf("%d of 3 unscannable files dropped the cache", hits)
+	if hits != 4 {
+		t.Fatalf("%d of 4 unscannable files dropped the cache", hits)
 	}
 }
 

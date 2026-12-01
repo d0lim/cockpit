@@ -16,6 +16,7 @@ var finderMutations = []porttest.Mutation{
 	{"windows overlap by the longest needle less one byte", "set keep to 0 in Finder.In", "red: the value across the window boundary is not found", "TestTheFinderFindsAValueThatStraddlesTheWindowBoundary"},
 	{"the finder looks for values only, never the patterns", "make Finder.holds report m.Mask(text) != text of a masker with the default rules", "red: the text that only the patterns match is found", "TestTheFinderIgnoresTheRedactionPatternsAndValuesBelowTheMinimum"},
 	{"a read error is an error, not a clean file", "return false, nil on any read error in Finder.In", "red: the reader that fails reads as clean", "TestTheFinderReturnsTheErrorOfAReaderItCannotReadToTheEnd"},
+	{"a stream cut short is an error, not a clean end", "return false, nil when fill ends with io.ErrUnexpectedEOF in Finder.In", "red: the reader that ends with io.ErrUnexpectedEOF reads as clean", "TestTheFinderReturnsAnErrorForAStreamCutShortAndReadsAPlainEndAsClean"},
 }
 
 func TestFinderMutationRecordMatchesTestsInThisFileBothWays(t *testing.T) {
@@ -119,5 +120,30 @@ func TestTheFinderReturnsTheErrorOfAReaderItCannotReadToTheEnd(t *testing.T) {
 	hit, err = f.In(&failingReader{})
 	if !errors.Is(err, errBrokenRead) || hit {
 		t.Fatalf("a failing reader reads %v, %v", hit, err)
+	}
+}
+
+type endingReader struct {
+	sent bool
+	end  error
+}
+
+func (r *endingReader) Read(p []byte) (int, error) {
+	if r.sent {
+		return 0, r.end
+	}
+	r.sent = true
+	return copy(p, "a clean start"), nil
+}
+
+func TestTheFinderReturnsAnErrorForAStreamCutShortAndReadsAPlainEndAsClean(t *testing.T) {
+	_, f := plantedFinder(t)
+	hit, err := f.In(&endingReader{end: io.EOF})
+	if err != nil || hit {
+		t.Fatalf("canary: a reader that ends with io.EOF reads %v, %v", hit, err)
+	}
+	hit, err = f.In(&endingReader{end: io.ErrUnexpectedEOF})
+	if !errors.Is(err, io.ErrUnexpectedEOF) || hit {
+		t.Fatalf("a reader cut short reads %v, %v", hit, err)
 	}
 }

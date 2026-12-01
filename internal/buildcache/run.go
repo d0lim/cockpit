@@ -65,7 +65,8 @@ func (d Dir) Run(ctx context.Context, build func(context.Context) error, find ma
 	var res Result
 	err = build(ctx)
 	if err == nil {
-		res = gate(root, find)
+		res = gate(ctx, root, find)
+		err = ctx.Err()
 	}
 	return res, errors.Join(err, removeNext(root))
 }
