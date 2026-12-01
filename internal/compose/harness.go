@@ -7,6 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/d0lim/cockpit/internal/buildcache"
 	"github.com/d0lim/cockpit/internal/contract"
 )
 
@@ -56,6 +57,7 @@ type HarnessInput struct {
 	Loaded      Loaded
 	RunnerUser  string
 	Wire        bool
+	BuildCache  buildcache.Dir
 }
 
 type tagged struct {
@@ -135,6 +137,9 @@ func Harness(in HarnessInput) ([]byte, error) {
 			if in.RunnerUser != "" {
 				svc["user"] = in.RunnerUser
 			}
+		}
+		if from, to, ok := in.BuildCache.Refs(name); ok && model.Builds[name] {
+			svc["build"] = map[string]any{"cache_from": tagged{"!override", []string{from}}, "cache_to": tagged{"!override", []string{to}}}
 		}
 		services[name] = svc
 	}

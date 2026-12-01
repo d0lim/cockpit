@@ -17,10 +17,21 @@ const (
 )
 
 func (r *run) build(ctx context.Context) (string, error) {
-	if err := r.env.Build(ctx); err != nil {
+	const done = "builder and compose build finished"
+	if !r.opts.BuildCache.Set() {
+		if err := r.env.Build(ctx); err != nil {
+			return "", err
+		}
+		return done, nil
+	}
+	res, err := r.opts.BuildCache.Run(ctx, r.env.Build, r.env.Masker.Finder())
+	if err != nil {
 		return "", err
 	}
-	return "builder and compose build finished", nil
+	if d := res.Dropped; d != nil {
+		r.logger.Warn("the build cache gate dropped the new cache", "run", r.meta.ID, "service", d.Service, "file", r.mask(d.File), "reason", r.mask(d.Reason))
+	}
+	return done + "; " + res.String(), nil
 }
 
 func (r *run) sealProbes(ctx context.Context) (string, error) {

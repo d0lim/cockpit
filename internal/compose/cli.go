@@ -26,6 +26,7 @@ var dockerPassEnv = []string{"PATH", "HOME", "DOCKER_HOST", "DOCKER_CONTEXT", "D
 type Command struct {
 	Args   []string
 	Env    []string
+	Dir    string
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
@@ -63,6 +64,7 @@ func (c CLI) Run(ctx context.Context, in Command) (Result, error) {
 	}
 	cmd := exec.CommandContext(ctx, bin, in.Args...)
 	cmd.Env = dockerEnv(in.Env)
+	cmd.Dir = in.Dir
 	cmd.Stdin = in.Stdin
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout

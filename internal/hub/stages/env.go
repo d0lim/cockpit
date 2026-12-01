@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/d0lim/cockpit/internal/buildcache"
 	"github.com/d0lim/cockpit/internal/compose"
 	"github.com/d0lim/cockpit/internal/mask"
 	"github.com/d0lim/cockpit/internal/seal"
@@ -43,6 +44,7 @@ type Env struct {
 	Image        string
 	RunnerUser   string
 	Wire         bool
+	BuildCache   buildcache.Dir
 	Docker       compose.Docker
 	Masker       *mask.Masker
 	Project      compose.Project
@@ -130,7 +132,7 @@ func (e *Env) WriteRunFiles() error {
 	if err := compose.WriteKit(e.Root, compose.KitInput{RunID: e.RunID, PortBase: e.Base, Ports: decl.Ports, Notes: decl.Kit.Notes}); err != nil {
 		return err
 	}
-	harness := compose.HarnessInput{RunID: e.RunID, RunnerImage: e.Image, PortBase: e.Base, Layout: e.Layout, Loaded: e.Loaded, RunnerUser: e.RunnerUser, Wire: e.Wire}
+	harness := compose.HarnessInput{RunID: e.RunID, RunnerImage: e.Image, PortBase: e.Base, Layout: e.Layout, Loaded: e.Loaded, RunnerUser: e.RunnerUser, Wire: e.Wire, BuildCache: e.BuildCache}
 	if err := compose.WriteHarness(e.Root, harness); err != nil {
 		return err
 	}
@@ -200,7 +202,7 @@ func (e *Env) CachedImages(ctx context.Context) (int, bool) {
 func (e *Env) Build(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, e.Limits.Build)
 	defer cancel()
-	if err := e.Project.Build(ctx, e.Loaded.Declaration.Project.Builder); err != nil {
+	if err := e.Project.Build(ctx, e.Loaded.Declaration.Project.Builder, e.BuildCache.Path()); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			return fmt.Errorf("the build passed its limit of %s", e.Limits.Build)
 		}

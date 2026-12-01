@@ -58,8 +58,8 @@ func (f *Failed) Error() string {
 	return fmt.Sprintf("%s failed (exit code %d): %s", f.Step, f.Code, f.Tail)
 }
 
-func (p Project) run(ctx context.Context, step string, args []string) (Result, error) {
-	res, err := p.Docker.Run(ctx, Command{Args: args})
+func (p Project) run(ctx context.Context, step string, cmd Command) (Result, error) {
+	res, err := p.Docker.Run(ctx, cmd)
 	if p.Log != nil {
 		for _, line := range strings.Split(string(res.Stderr), "\n") {
 			if strings.TrimSpace(line) != "" {
@@ -77,11 +77,11 @@ func (p Project) run(ctx context.Context, step string, args []string) (Result, e
 }
 
 func (p Project) Compose(ctx context.Context, step string, sub ...string) (Result, error) {
-	return p.run(ctx, step, append(slices.Clone(p.Args), sub...))
+	return p.run(ctx, step, Command{Args: append(slices.Clone(p.Args), sub...)})
 }
 
 func (p Project) ByName(ctx context.Context, step string, sub ...string) (Result, error) {
-	return p.run(ctx, step, append([]string{"compose", "--ansi", "never", "-p", p.Name}, sub...))
+	return p.run(ctx, step, Command{Args: append([]string{"compose", "--ansi", "never", "-p", p.Name}, sub...)})
 }
 
 func (p Project) Config(ctx context.Context) (map[string]any, error) {
@@ -109,14 +109,17 @@ func (p Project) RunService(ctx context.Context, profile, service string, args .
 	return res, nil
 }
 
-func (p Project) Build(ctx context.Context, builder string) error {
+func (p Project) Build(ctx context.Context, builder, dir string) error {
+	compose := func(step string, sub ...string) error {
+		_, err := p.run(ctx, step, Command{Args: append(slices.Clone(p.Args), sub...), Dir: dir})
+		return err
+	}
 	if builder != "" {
-		if _, err := p.Compose(ctx, "builder "+builder, "--profile", "*", "run", "--rm", "--no-deps", "-T", builder); err != nil {
+		if err := compose("builder "+builder, "--profile", "*", "run", "--rm", "--no-deps", "-T", builder); err != nil {
 			return err
 		}
 	}
-	_, err := p.Compose(ctx, "compose build", "build")
-	return err
+	return compose("compose build", "build")
 }
 
 func (p Project) Up(ctx context.Context) error {
@@ -159,7 +162,7 @@ func (p Project) Down(ctx context.Context) error {
 func (p Project) Leftovers(ctx context.Context) (int, error) {
 	total := 0
 	for _, kind := range [][]string{{"ps", "-aq"}, {"network", "ls", "-q"}, {"volume", "ls", "-q"}} {
-		res, err := p.run(ctx, "docker "+kind[0], append(slices.Clone(kind), "--filter", "label=com.docker.compose.project="+p.Name))
+		res, err := p.run(ctx, "docker "+kind[0], Command{Args: append(slices.Clone(kind), "--filter", "label=com.docker.compose.project="+p.Name)})
 		if err != nil {
 			return 0, err
 		}

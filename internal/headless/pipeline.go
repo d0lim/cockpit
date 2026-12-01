@@ -93,7 +93,7 @@ func Run(ctx context.Context, opts Options, deps Deps) int {
 		return cli.ExitRejected
 	}
 	r := &run{opts: opts, deps: deps, env: &hubstages.Env{
-		Masker: m, RunnerUser: hubstages.HostRunnerUser(), Wire: opts.Wire, Docker: deps.Docker, Limits: deps.Limits, Now: deps.Now, ListenCanary: deps.ListenCanary,
+		Masker: m, RunnerUser: hubstages.HostRunnerUser(), Wire: opts.Wire, BuildCache: opts.BuildCache, Docker: deps.Docker, Limits: deps.Limits, Now: deps.Now, ListenCanary: deps.ListenCanary,
 	}}
 	r.share()
 	r.st = &stages{out: deps.Out, mask: r.mask}

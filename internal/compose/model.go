@@ -14,6 +14,7 @@ import (
 
 type Model struct {
 	Services map[string]string
+	Builds   map[string]bool
 	Volumes  map[string]bool
 	Networks map[string]bool
 	Files    []string
@@ -24,7 +25,7 @@ func (m Model) ServiceNames() []string {
 }
 
 func LoadModel(ctx context.Context, tree Tree, decl contract.Declaration) (Model, error) {
-	m := Model{Services: map[string]string{}, Volumes: map[string]bool{}, Networks: map[string]bool{}}
+	m := Model{Services: map[string]string{}, Builds: map[string]bool{}, Volumes: map[string]bool{}, Networks: map[string]bool{}}
 	for _, f := range decl.Compose.Files {
 		m.read(string(f))
 	}
@@ -38,7 +39,7 @@ func LoadModel(ctx context.Context, tree Tree, decl contract.Declaration) (Model
 }
 
 func ParseModel(files ...[]byte) (Model, error) {
-	m := Model{Services: map[string]string{}, Volumes: map[string]bool{}, Networks: map[string]bool{}}
+	m := Model{Services: map[string]string{}, Builds: map[string]bool{}, Volumes: map[string]bool{}, Networks: map[string]bool{}}
 	for _, raw := range files {
 		root, err := parseRoot(raw)
 		if err != nil {
@@ -80,6 +81,9 @@ func (m *Model) add(root *yaml.Node) {
 			m.Services[name] = image
 		} else {
 			m.Services[name] = prev
+		}
+		if b := lookup(svc, "build"); b != nil {
+			m.Builds[name] = b.Tag != "!reset"
 		}
 	}
 	for name, vol := range pairs(lookup(root, "volumes")) {

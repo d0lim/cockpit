@@ -32,6 +32,7 @@ const (
 type Call struct {
 	Args []string
 	Env  []string
+	Dir  string
 }
 
 type Fake struct {
@@ -134,7 +135,7 @@ func Verb(args []string) string {
 
 func (f *Fake) run(ctx context.Context, cmd compose.Command) (compose.Result, error) {
 	f.mu.Lock()
-	f.calls = append(f.calls, Call{Args: slices.Clone(cmd.Args), Env: slices.Clone(cmd.Env)})
+	f.calls = append(f.calls, Call{Args: slices.Clone(cmd.Args), Env: slices.Clone(cmd.Env), Dir: cmd.Dir})
 	f.mu.Unlock()
 	verb := Verb(cmd.Args)
 	if f.OnVerb != nil {
