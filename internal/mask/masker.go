@@ -30,6 +30,7 @@ type Masker struct {
 	mode     Mode
 	pem      *rule
 	values   *strings.Replacer
+	needles  []string
 	rules    []*rule
 	declared []*rule
 	keys     *regexp.Regexp
@@ -53,13 +54,15 @@ func build(opts Options, rules []*rule) (*Masker, error) {
 		}
 		m.declared = append(m.declared, r)
 	}
-	m.values = replacer(opts.Mode, opts.Known)
+	m.needles = needles(opts.Mode, opts.Known)
+	m.values = replacer(opts.Mode, m.needles)
 	return m, nil
 }
 
 func (m *Masker) WithKnown(known []string) *Masker {
 	next := *m
-	next.values = replacer(m.mode, known)
+	next.needles = needles(m.mode, known)
+	next.values = replacer(m.mode, next.needles)
 	return &next
 }
 
