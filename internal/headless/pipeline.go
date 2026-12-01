@@ -68,6 +68,7 @@ type run struct {
 	bundle   string
 	claimed  bool
 	broken   bool
+	noCache  string
 }
 
 type check struct {
@@ -166,7 +167,10 @@ func (r *run) prepare(ctx context.Context) bool {
 		}
 		img, err := r.deps.EnsureImage(ctx)
 		r.meta.RunnerImage = &contract.RunnerImage{Tag: img.Tag, ID: img.ID}
-		return "runner image " + img.Tag, err
+		if err != nil {
+			return "runner image " + img.Tag, err
+		}
+		return "runner image " + img.Tag + r.checkCacheExport(ctx), nil
 	}}, {"run id", func() (string, error) {
 		id, err := claimRunID(ctx, r.deps.Docker, r.meta.RunnerImage.Tag, r.deps.Now(), r.meta.SHA, claimTimeout)
 		if id != "" {

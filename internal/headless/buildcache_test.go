@@ -20,6 +20,7 @@ var buildCacheMutations = []porttest.Mutation{
 	{"the build stage passes the new cache through the gate", "call r.env.Build directly whatever the options say", "red: the clean cache is never swapped in and the build line names no gate", "TestAPlantedValueInTheNewCacheDropsItAndTheRunStillPasses"},
 	{"a dropped cache leaves the verdict alone", "return an error from the build step when the gate drops the cache", "red: the planted run exits 2 instead of 0", "TestAPlantedValueInTheNewCacheDropsItAndTheRunStillPasses"},
 	{"run.log warns about the dropped cache by service and file", "drop the warning in run.build", "red: run.log lacks the warning", "TestAPlantedValueInTheNewCacheDropsItAndTheRunStillPasses"},
+	{"a daemon that cannot export a cache builds without it", "keep the options when CacheExport fails in run.checkCacheExport", "red: the classic-store run still writes cache references into the harness", "TestADaemonThatCannotExportACacheBuildsWithoutItAndTheRunStillPasses"},
 }
 
 func TestBuildCacheMutationRecordMatchesTestsInThisFileBothWays(t *testing.T) {
@@ -120,5 +121,39 @@ func TestAPlantedValueInTheNewCacheDropsItAndTheRunStillPasses(t *testing.T) {
 	log, err := os.ReadFile(filepath.Join(m[1], logFile))
 	if err != nil || !bytes.Contains(log, []byte("the build cache gate dropped the new cache")) || !bytes.Contains(log, []byte("service=app")) || bytes.Contains(log, []byte(planted)) {
 		t.Fatalf("run.log does not warn by service and file, or names the value: %v\n%s", err, log)
+	}
+}
+
+func TestADaemonThatCannotExportACacheBuildsWithoutItAndTheRunStillPasses(t *testing.T) {
+	cached := newFake(nil)
+	code, text := runFake(t, toyProject(t), cached, Options{Keep: true, BuildCache: cacheIn(t)})
+	m := keptDir.FindStringSubmatch(text)
+	if code != cli.ExitOK || m == nil || strings.Contains(text, "build cache skipped") {
+		t.Fatalf("canary: a containerd store run does not use the cache (exit %d)\n%s", code, text)
+	}
+	if harness, err := os.ReadFile(filepath.Join(m[1], compose.HarnessFile)); err != nil || !bytes.Contains(harness, []byte("cache_to")) {
+		t.Fatalf("canary: the containerd store harness has no cache references: %v", err)
+	}
+	d := cacheIn(t)
+	f := newFake(nil)
+	f.ClassicStore = true
+	code, text = runFake(t, toyProject(t), f, Options{Keep: true, BuildCache: d})
+	m = keptDir.FindStringSubmatch(text)
+	if code != cli.ExitOK || m == nil || !strings.Contains(text, "verdict passed") {
+		t.Fatalf("the classic store run did not pass: exit %d\n%s", code, text)
+	}
+	if n := strings.Count(text, "build cache skipped: the docker build driver exports a build cache only when the daemon uses the containerd image store"); n != 2 {
+		t.Fatalf("the docker check and the build line name the skip %d times, want 2\n%s", n, text)
+	}
+	if harness, err := os.ReadFile(filepath.Join(m[1], compose.HarnessFile)); err != nil || bytes.Contains(harness, []byte("cache_to")) || bytes.Contains(harness, []byte(d.Path())) {
+		t.Fatalf("the classic store harness still points at the cache: %v\n%s", err, harness)
+	}
+	for _, c := range f.Calls() {
+		if c.Dir != "" {
+			t.Errorf("%s runs from %s", fakedocker.Verb(c.Args), c.Dir)
+		}
+	}
+	if log, err := os.ReadFile(filepath.Join(m[1], logFile)); err != nil || !bytes.Contains(log, []byte("the build cache is skipped")) {
+		t.Fatalf("run.log does not warn about the skipped cache: %v", err)
 	}
 }
