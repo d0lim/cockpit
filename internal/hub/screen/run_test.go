@@ -26,6 +26,7 @@ func TestEveryRunScreenAnswersWithItsRegionsAndMarksItsTab(t *testing.T) {
 		{base, "Overview", "run-overview"},
 		{base + "/report", "Flows", "report"},
 		{base + "/report/alpha", "Flows", "flow"},
+		{base + "/calls", "Flows", "calls"},
 		{base + "/signals/trace", "Signals", "signals"},
 		{base + "/signals/events", "Signals", "collectors"},
 		{base + "/env", "Environment", "env"},
@@ -42,7 +43,7 @@ func TestEveryRunScreenAnswersWithItsRegionsAndMarksItsTab(t *testing.T) {
 			}
 		}
 	}
-	if len(cases) != 7 {
+	if len(cases) != 8 {
 		t.Fatal("case count")
 	}
 }

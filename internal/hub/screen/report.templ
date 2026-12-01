@@ -171,13 +171,15 @@ templ flowRegion(st *state) {
 				if step == nil && st.query.Get("step") != "" {
 					<p class="notice tone-warn">This flow has no step { st.query.Get("step") }.</p>
 				}
-				@paneTabs(st, fv.Flow.ID, stepID(step), orElse(st.pane(), paneStep), st.callsTab(fv.Flow, step))
-				if st.pane() == paneSource {
-					@codeView(st, fv)
-				} else if step != nil {
-					@stepRecords(st, fv.Flow.ID, *step, st.callsTab(fv.Flow, step))
-				} else {
-					@flowSteps(st, fv)
+				if tabs := st.paneTabsOf(fv.Flow, step); true {
+					@paneTabs(st, fv.Flow.ID, stepID(step), orElse(st.pane(), paneStep), tabs)
+					if st.pane() == paneSource {
+						@codeView(st, fv)
+					} else if step != nil {
+						@stepRecords(st, fv.Flow.ID, *step, tabs)
+					} else {
+						@flowSteps(st, fv)
+					}
 				}
 			}
 		</div>
@@ -198,7 +200,7 @@ templ flowSteps(st *state, fv api.FlowView) {
 							<span class="text-sm">{ s.Title }</span>
 							<span class="ml-auto text-xs text-muted">
 								{ string(s.Kind) } · { stepFacts(s) }
-								if note := st.stepCallsNote(fv.Flow.ID, s); note != "" {
+								if note := st.stepCallsNote(fv.Flow, s); note != "" {
 									· <span class="text-fg">{ note }</span>
 								}
 							</span>

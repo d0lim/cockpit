@@ -229,17 +229,17 @@ func runHead(st *state) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" title=\"Submitted with wire: this run's service calls passed through the wire recorder.\">calls recorded</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" title=\"Submitted with wire: this run's service calls passed through the wire recorder.\">wire recorded</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else if st.run.Wire {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"calls-mark calls-on\" title=\"Submitted with wire: this run's service calls passed through the wire recorder.\">calls recorded</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"calls-mark calls-on\" title=\"Submitted with wire: this run's service calls passed through the wire recorder.\">wire recorded</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"calls-mark\" title=\"Submitted without wire: this run kept no record of its service calls.\">calls not recorded</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"calls-mark\" title=\"Submitted without wire: this run kept no wire record. Its Calls tab reads the spans its services exported.\">wire not recorded</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

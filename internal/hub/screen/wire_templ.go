@@ -85,7 +85,7 @@ func wireRegion(st *state) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = paneTabs(st, f.ID, stepID(pickedStep(*f, st.query.Get("step"))), paneCalls, callsTab{open: true}).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = paneTabs(st, f.ID, stepID(pickedStep(*f, st.query.Get("step"))), paneWire, paneTabSet{calls: st.callsTab(*f, pickedStep(*f, st.query.Get("step"))), wire: &paneTab{open: true}}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -312,7 +312,7 @@ func wirePickHead(st *state, v api.WireView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = paneTabs(st, v.Flow, v.Step, paneCalls, wireTab(v, v.Flow, v.Step)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = paneTabs(st, v.Flow, v.Step, paneWire, paneTabSet{calls: st.callsTab(*f, pickedStep(*f, v.Step)), wire: wireTakeTab(v, v.Flow, v.Step)}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -899,7 +899,7 @@ func wireRunNotice(st *state) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "\">Open its calls</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "\">Open its wire record</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

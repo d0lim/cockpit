@@ -1,123 +1,113 @@
 package screen
 
 import (
-	"strings"
-
 	"github.com/d0lim/cockpit/internal/contract"
 	"github.com/d0lim/cockpit/internal/hub/api"
-	"github.com/d0lim/cockpit/internal/wire"
 )
 
 const (
-	callsNoWire    = "Not recorded: this run was submitted without wire."
-	callsStepIdle  = "This step did not run, so it made no call."
-	callsFlowIdle  = "This flow did not run, so it made no call."
-	callsRefused   = "Signal reads are refused for this run."
-	callsUnread    = "The spans cannot be read now."
-	wireUnread     = "The record cannot be read now."
-	wirePending    = "The record is fixed when the run reaches its report."
-	wireNotStored  = "The record of the suite was not stored (<state>)."
-	wireNotTaken   = "No record of the suite was taken."
-	wireNotListed  = "The record does not list it."
-	wireStepSilent = "No call was recorded during this step."
-	wireFlowSilent = "No call was recorded during this flow."
+	callsStepIdle   = "This step did not run, so it made no call."
+	callsFlowIdle   = "This flow did not run, so it made no call."
+	callsPending    = "Calls are tied to steps when the run reaches its report."
+	callsRefused    = "Signal reads are refused for this run."
+	callsUnread     = "The spans cannot be read now."
+	callsNoSpans    = "No service exported a span in this run."
+	callsNotListed  = "The runner's spans do not list it."
+	callsStepSilent = "No call was traced during this step."
+	callsFlowSilent = "No call was traced during this flow."
 )
 
 var callsLines = []string{
-	callsNoWire, callsStepIdle, callsFlowIdle, wireUnread, wirePending,
-	wireNotStored, wireNotTaken, wireNotListed, wireStepSilent, wireFlowSilent,
+	callsStepIdle, callsFlowIdle, callsPending, callsRefused, callsUnread,
+	callsNoSpans, callsNotListed, callsStepSilent, callsFlowSilent,
 }
 
-type callsTab struct {
+type paneTab struct {
 	open    bool
 	counted bool
 	count   int
 	why     string
 }
 
-type suiteWireRead struct {
+type paneTabSet struct {
+	calls paneTab
+	wire  *paneTab
+}
+
+func (t paneTabSet) wireWhy() string {
+	if t.wire == nil || t.wire.open || !t.calls.open && t.wire.why == t.calls.why {
+		return ""
+	}
+	return t.wire.why
+}
+
+func (st *state) paneTabsOf(f contract.FlowSummary, s *contract.FlowStep) paneTabSet {
+	return paneTabSet{calls: st.callsTab(f, s), wire: st.wireTab(f, s)}
+}
+
+type tracedRead struct {
 	done bool
-	view api.WireView
+	view api.CallsView
 	err  error
 }
 
-func (st *state) suiteWire() (api.WireView, error) {
-	if !st.suiteMemo.done {
-		st.suiteMemo = suiteWireRead{done: true}
-		s, err := st.s.d.Reader.WireStanding(st.run.ID)
-		switch {
-		case err != nil:
-			st.suiteMemo.err = err
-		case s.State != wire.StateTaken:
-			st.suiteMemo.view = api.WireView{WireStanding: s}
-		default:
-			st.suiteMemo.view, st.suiteMemo.err = st.s.d.Reader.Wire(st.run.ID, api.WireQuery{Take: wire.SuiteTake, Limit: 1})
-		}
+func (st *state) tracedSteps() (api.CallsView, error) {
+	if !st.tracedMemo.done {
+		st.tracedMemo = tracedRead{done: true}
+		st.tracedMemo.view, st.tracedMemo.err = st.s.d.Reader.Calls(st.run.ID, api.CallsQuery{Limit: 1})
 	}
-	return st.suiteMemo.view, st.suiteMemo.err
+	return st.tracedMemo.view, st.tracedMemo.err
 }
 
-func stepCalls(steps []api.WireStep, flow, step string) (int, bool) {
+func tracedCalls(steps []api.CallsStep, flow, step string) (int, bool) {
 	n, listed := 0, false
 	for _, s := range steps {
 		if s.Flow == flow && (step == "" || s.Step == step) {
-			n += s.Calls()
+			n += tracedStepCount(s)
 			listed = true
 		}
 	}
 	return n, listed
 }
 
-func (st *state) callsTab(f contract.FlowSummary, s *contract.FlowStep) callsTab {
-	idle, silent := callsFlowIdle, wireFlowSilent
+func tracedTab(v api.CallsView, flow, step string) paneTab {
+	n, listed := tracedCalls(v.Steps, flow, step)
+	return paneTab{open: true, counted: listed, count: n}
+}
+
+func (st *state) callsTab(f contract.FlowSummary, s *contract.FlowStep) paneTab {
+	idle, silent := callsFlowIdle, callsFlowSilent
 	if s != nil {
-		idle, silent = callsStepIdle, wireStepSilent
-	}
-	if !st.run.Wire {
-		return callsTab{why: callsNoWire}
+		idle, silent = callsStepIdle, callsStepSilent
 	}
 	if !ranIn(f, s) {
-		return callsTab{why: idle}
+		return paneTab{why: idle}
 	}
-	v, err := st.suiteWire()
+	if isPending(*st.run) {
+		return paneTab{why: callsPending}
+	}
+	v, err := st.tracedSteps()
 	switch {
 	case err != nil:
-		return callsTab{why: wireUnread}
-	case v.Status == api.WirePending:
-		return callsTab{why: wirePending}
-	case v.State != "" && v.State != wire.StateTaken:
-		return callsTab{why: strings.Replace(wireNotStored, "<state>", string(v.State), 1)}
-	case v.State == "":
-		return callsTab{why: wireNotTaken}
+		return paneTab{why: tracedUnreadLine(err)}
+	case v.Spans == 0:
+		return paneTab{why: callsNoSpans}
 	}
-	n, listed := stepCalls(v.Steps, f.ID, stepID(s))
+	n, listed := tracedCalls(v.Steps, f.ID, stepID(s))
 	switch {
 	case !listed:
-		return callsTab{why: wireNotListed}
+		return paneTab{why: callsNotListed}
 	case n == 0:
-		return callsTab{counted: true, why: silent}
+		return paneTab{counted: true, why: silent}
 	}
-	return callsTab{open: true, counted: true, count: n}
+	return paneTab{open: true, counted: true, count: n}
 }
 
-func wireTab(v api.WireView, flow, step string) callsTab {
-	n, listed := stepCalls(v.Steps, flow, step)
-	return callsTab{open: true, counted: listed, count: n}
-}
-
-func (st *state) stepCallsNote(flow string, s contract.FlowStep) string {
-	if !st.run.Wire || s.Status == contract.StepStatusSkipped {
-		return ""
+func (st *state) stepCallsNote(f contract.FlowSummary, s contract.FlowStep) string {
+	if tab := st.callsTab(f, &s); tab.counted {
+		return callsShort(tab.count)
 	}
-	v, err := st.suiteWire()
-	if err != nil || v.State != wire.StateTaken {
-		return ""
-	}
-	n, listed := stepCalls(v.Steps, flow, s.ID)
-	if !listed {
-		return ""
-	}
-	return callsShort(n)
+	return ""
 }
 
 func (st *state) suiteStep(flow, step string) (*contract.FlowSummary, *contract.FlowStep) {

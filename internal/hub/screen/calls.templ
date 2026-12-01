@@ -45,6 +45,7 @@ templ tracedPickHead(st *state, v api.CallsView) {
 		@callsHeading(tracedUntied, tracedUntiedOf)
 	} else if f := findFlow(st.treeFlows(), v.Flow); f != nil && (v.Scope == api.WireScopeStep || v.Scope == api.WireScopeFlow) {
 		@pickHead(st, *f, pickedStep(*f, v.Step), "")
+		@paneTabs(st, v.Flow, v.Step, paneCalls, paneTabSet{calls: tracedTab(v, v.Flow, v.Step), wire: st.wireTab(*f, pickedStep(*f, v.Step))})
 		if v.Scope == api.WireScopeFlow {
 			<p class="text-xs text-muted">{ wireFlowHint }</p>
 		}

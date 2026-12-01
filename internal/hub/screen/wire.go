@@ -17,7 +17,7 @@ import (
 const (
 	wireCallPanelID = "wire-call"
 	wireFlowHint    = "Every step of this flow, in the order the calls started."
-	wireNoRecord    = "This run did not record its service calls: it was submitted without wire, so no flow or step has Calls."
+	wireNoRecord    = "This run kept no wire record: it was submitted without wire, so no flow or step has a Wire tab. Its Calls tab reads the spans its services exported."
 )
 
 func wireNotHeld(err error) bool {

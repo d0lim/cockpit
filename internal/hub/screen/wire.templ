@@ -19,7 +19,7 @@ templ wireRegion(st *state) {
 			<div class="detail">
 				if f := findFlow(st.treeFlows(), st.query.Get("flow")); f != nil {
 					@pickHead(st, *f, pickedStep(*f, st.query.Get("step")), "")
-					@paneTabs(st, f.ID, stepID(pickedStep(*f, st.query.Get("step"))), paneCalls, callsTab{open: true})
+					@paneTabs(st, f.ID, stepID(pickedStep(*f, st.query.Get("step"))), paneWire, paneTabSet{calls: st.callsTab(*f, pickedStep(*f, st.query.Get("step"))), wire: &paneTab{open: true}})
 				}
 				if wireNotHeld(err) {
 					<p class="notice tone-warn">The record holds no call here: { err.Error() }.</p>
@@ -57,7 +57,7 @@ templ wireRegion(st *state) {
 templ wirePickHead(st *state, v api.WireView) {
 	if f := findFlow(st.treeFlows(), v.Flow); f != nil && v.Take == wire.SuiteTake && v.Scope != api.WireScopeOutside {
 		@pickHead(st, *f, pickedStep(*f, v.Step), "")
-		@paneTabs(st, v.Flow, v.Step, paneCalls, wireTab(v, v.Flow, v.Step))
+		@paneTabs(st, v.Flow, v.Step, paneWire, paneTabSet{calls: st.callsTab(*f, pickedStep(*f, v.Step)), wire: wireTakeTab(v, v.Flow, v.Step)})
 		if v.Scope == api.WireScopeFlow {
 			<p class="text-xs text-muted">{ wireFlowHint }</p>
 		}
@@ -127,7 +127,7 @@ templ wireRunNotice(st *state) {
 		<p class={ "notice", "tone-" + string(n.tone) }>
 			{ n.text }
 			if st.run.Wire && served(*st.run, st.list) {
-				<a class="link ml-1" href={ templ.SafeURL("/runs/" + st.run.ID + "/wire") }>Open its calls</a>
+				<a class="link ml-1" href={ templ.SafeURL("/runs/" + st.run.ID + "/wire") }>Open its wire record</a>
 			}
 		</p>
 	}

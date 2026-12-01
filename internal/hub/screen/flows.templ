@@ -10,6 +10,7 @@ import (
 const (
 	paneStep  = "step"
 	paneCalls = "calls"
+	paneWire  = "wire"
 )
 
 templ flowTreeNav(t flowTree, pick treePick) {
@@ -92,7 +93,11 @@ func findFlow(flows []contract.FlowSummary, id string) *contract.FlowSummary {
 	return nil
 }
 
-func (st *state) callsHref(flow, step string) string {
+func (st *state) callsHref(flow, step string) string { return st.paneHref("calls", flow, step) }
+
+func (st *state) wireHref(flow, step string) string { return st.paneHref("wire", flow, step) }
+
+func (st *state) paneHref(screen, flow, step string) string {
 	q := url.Values{"flow": {flow}}
 	if step == "" {
 		q.Set("scope", "flow")
@@ -102,7 +107,7 @@ func (st *state) callsHref(flow, step string) string {
 	if only := st.only(); only != "" {
 		q.Set("only", only)
 	}
-	return "/runs/" + st.run.ID + "/wire?" + q.Encode()
+	return "/runs/" + st.run.ID + "/" + screen + "?" + q.Encode()
 }
 
 templ pickHead(st *state, f contract.FlowSummary, s *contract.FlowStep, source string) {
@@ -148,7 +153,7 @@ func ranIn(f contract.FlowSummary, s *contract.FlowStep) bool {
 	return f.Steps == 0 || f.Skipped < f.Steps
 }
 
-templ paneTabs(st *state, flow, step, on string, calls callsTab) {
+templ paneTabs(st *state, flow, step, on string, tabs paneTabSet) {
 	<nav class="subtabs" aria-label="Panes">
 		<a href={ templ.SafeURL(st.flowHref(flow, step, "")) } class={ "subtab", templ.KV("subtab-on", on == paneStep) } if on == paneStep { aria-current="page" }>
 			if step == "" {
@@ -157,21 +162,31 @@ templ paneTabs(st *state, flow, step, on string, calls callsTab) {
 				Step
 			}
 		</a>
-		if calls.open {
-			<a href={ templ.SafeURL(st.callsHref(flow, step)) } class={ "subtab", templ.KV("subtab-on", on == paneCalls) } title="What each server was asked, and what it answered" if on == paneCalls { aria-current="page" }>
-				Calls
-				if calls.counted {
-					<span class="subtab-count">{ itoa(calls.count) }</span>
-				}
-			</a>
-		} else {
-			<span class="subtab subtab-off" aria-disabled="true" title={ calls.why }>Calls</span>
+		@paneTabLink(st.callsHref(flow, step), "Calls", on == paneCalls, tabs.calls, "Which service called which, read from the spans the services exported")
+		if tabs.wire != nil {
+			@paneTabLink(st.wireHref(flow, step), "Wire", on == paneWire, *tabs.wire, "What each server was asked, and what it answered")
 		}
 		<a href={ templ.SafeURL(st.flowHref(flow, step, paneSource)) } class={ "subtab", templ.KV("subtab-on", on == paneSource) } if on == paneSource { aria-current="page" }>Source</a>
-		if !calls.open {
-			<span class="subtab-why" data-calls-why title={ calls.why }>{ calls.why }</span>
+		if !tabs.calls.open {
+			<span class="subtab-why" data-calls-why title={ tabs.calls.why }>{ tabs.calls.why }</span>
+		}
+		if why := tabs.wireWhy(); why != "" {
+			<span class="subtab-why" data-wire-why title={ why }>{ why }</span>
 		}
 	</nav>
+}
+
+templ paneTabLink(href, label string, on bool, tab paneTab, title string) {
+	if tab.open {
+		<a href={ templ.SafeURL(href) } class={ "subtab", templ.KV("subtab-on", on) } title={ title } if on { aria-current="page" }>
+			{ label }
+			if tab.counted {
+				<span class="subtab-count">{ itoa(tab.count) }</span>
+			}
+		</a>
+	} else {
+		<span class="subtab subtab-off" aria-disabled="true" title={ tab.why }>{ label }</span>
+	}
 }
 
 templ sourceTag(source string) {
