@@ -244,7 +244,7 @@ func (st *state) takeFlows(v api.WireView) []contract.FlowSummary {
 	return flowsOfTake(v.Steps, st.treeFlows())
 }
 
-func (st *state) callTree(v api.WireView) flowTree {
+func (st *state) wireTree(v api.WireView) flowTree {
 	flows := st.takeFlows(v)
 	calls := map[treePick]int{}
 	for _, s := range v.Steps {
@@ -258,8 +258,8 @@ func (st *state) callTree(v api.WireView) flowTree {
 		pick = treePick{flow: v.Flow}
 	}
 	t := buildTree(flows, st.only(), pick, treeLinks{
-		flow: st.wireFlowHref,
-		step: func(flow, step string) string { return st.wireStepHref(api.WireStep{Flow: flow, Step: step}) },
+		flow: st.callFlowHref,
+		step: func(flow, step string) string { return st.callStepHref(api.WireStep{Flow: flow, Step: step}) },
 		filter: func(only string) string {
 			set := map[string][]string{"only": nil}
 			if only != "" {
@@ -267,8 +267,8 @@ func (st *state) callTree(v api.WireView) flowTree {
 			}
 			return st.href(set)
 		},
-		meta: func(flow string, s contract.FlowStep) string { return wireCallsShort(calls[treePick{flow, s.ID}]) },
+		meta: func(flow string, s contract.FlowStep) string { return callsShort(calls[treePick{flow, s.ID}]) },
 	})
-	t.outside = &treeOutside{href: st.wireOutsideHref(), calls: v.Outside, on: v.Scope == api.WireScopeOutside}
+	t.outside = &treeOutside{href: st.callOutsideHref(), calls: v.Outside, on: v.Scope == api.WireScopeOutside}
 	return t
 }

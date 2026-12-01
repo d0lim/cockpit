@@ -163,10 +163,10 @@ func TestAFlowSelectionLabelsEachStepOfTheTableAndTheSequenceByIdAndTitle(t *tes
 
 func TestABandLabelIsCutToTheWidthOfTheDiagram(t *testing.T) {
 	long := strings.Repeat("가", 80)
-	if got := wireFit("step a1 · "+long, 300); !strings.HasSuffix(got, "…") || len([]rune(got)) >= len([]rune(long)) {
+	if got := callFit("step a1 · "+long, 300); !strings.HasSuffix(got, "…") || len([]rune(got)) >= len([]rune(long)) {
 		t.Fatalf("cut %q", got)
 	}
-	if got := wireFit("step a1 · short", 300); got != "step a1 · short" {
+	if got := callFit("step a1 · short", 300); got != "step a1 · short" {
 		t.Fatalf("canary: a short label stays whole: %q", got)
 	}
 }

@@ -7,32 +7,32 @@ import (
 	"github.com/d0lim/cockpit/internal/hub/api"
 )
 
-func (st *state) wireViewName() string {
-	if name := st.query.Get("view"); slices.Contains(wireViewNames, name) {
+func (st *state) callViewName() string {
+	if name := st.query.Get("view"); slices.Contains(callViewNames, name) {
 		return name
 	}
-	return wireViewSequence
+	return callViewSequence
 }
 
-func (st *state) wireViewHref(name string) string {
+func (st *state) callViewHref(name string) string {
 	return st.href(map[string][]string{"view": {name}})
 }
 
-func (st *state) wireTiedOnly() bool { return st.query.Get("ties") == wireTiesOnly }
+func (st *state) callTiedOnly() bool { return st.query.Get("ties") == callTiesOnly }
 
-func (st *state) wireTiesHref(only bool) string {
+func (st *state) callTiesHref(only bool) string {
 	set := map[string][]string{"ties": nil, "open": nil}
 	if only {
-		set["ties"] = []string{wireTiesOnly}
+		set["ties"] = []string{callTiesOnly}
 	}
 	return st.href(set)
 }
 
-func (st *state) wireFlowHref(flow string) string {
+func (st *state) callFlowHref(flow string) string {
 	return st.href(map[string][]string{"scope": {api.WireScopeFlow}, "flow": {flow}, "step": nil, "offset": nil, "call": nil, "open": nil})
 }
 
-func (st *state) wireOpened() map[int64]bool {
+func (st *state) callOpened() map[int64]bool {
 	open := map[int64]bool{}
 	for _, raw := range st.query["open"] {
 		if seq, err := strconv.ParseInt(raw, 10, 64); err == nil {
@@ -42,13 +42,13 @@ func (st *state) wireOpened() map[int64]bool {
 	return open
 }
 
-func (st *state) wireUnfoldHref(seq int64) string {
+func (st *state) callUnfoldHref(seq int64) string {
 	open := append(slices.Clone(st.query["open"]), itoa64(seq))
 	return st.href(map[string][]string{"open": open})
 }
 
-func (st *state) wireModel(v api.WireView) wireModel {
-	m := newWireModel(v.Calls, st.wireTiedOnly(), v.Scope == api.WireScopeFlow, st.wireOpened())
+func (st *state) callModel(v api.WireView) callModel {
+	m := newCallModel(v.Calls, st.callTiedOnly(), v.Scope == api.WireScopeFlow, st.callOpened())
 	m.titles = wireStepTitles(v)
 	return m
 }
@@ -63,23 +63,23 @@ func wireStepTitles(v api.WireView) map[string]string {
 	return titles
 }
 
-func (st *state) wireLinks() wireLinks {
+func (st *state) callLinks() callLinks {
 	picked, _ := strconv.ParseInt(st.query.Get("call"), 10, 64)
-	return wireLinks{picked: picked, call: st.wireCallHref, unfold: st.wireUnfoldHref}
+	return callLinks{picked: picked, call: st.callPickHref, unfold: st.callUnfoldHref}
 }
 
-func (st *state) wireScene(v api.WireView) wireScene {
-	if st.wireViewName() == wireViewTrace {
-		return wireTrace(st.wireModel(v), st.wireLinks())
+func (st *state) callScene(v api.WireView) callScene {
+	if st.callViewName() == callViewTrace {
+		return callTrace(st.callModel(v), st.callLinks())
 	}
-	return wireSequence(st.wireModel(v), st.wireLinks())
+	return callSequence(st.callModel(v), st.callLinks())
 }
 
-func wireViewLabel(name string) string {
+func callViewLabel(name string) string {
 	switch name {
-	case wireViewTrace:
+	case callViewTrace:
 		return "Trace"
-	case wireViewCalls:
+	case callViewCalls:
 		return "Calls"
 	}
 	return "Sequence"

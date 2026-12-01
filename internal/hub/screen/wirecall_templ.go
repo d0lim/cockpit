@@ -120,7 +120,7 @@ func wireCallPanel(st *state) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var5 string
-				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(wireStamp(c.Head.Started))
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(callStamp(c.Head.Started))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wirecall.templ`, Line: 31, Col: 101}
 				}
@@ -181,7 +181,7 @@ func wireCallClose(st *state) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 templ.SafeURL
-		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireCloseHref()))
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callCloseHref()))
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `wirecall.templ`, Line: 39, Col: 60}
 		}
@@ -314,7 +314,7 @@ func wireCallHead(st *state, c api.WireCallView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if tone, text := wireResult(c.Head); true {
+		if tone, text := callResult(c.Head); true {
 			templ_7745c5c3_Err = badge(tone, text).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -325,7 +325,7 @@ func wireCallHead(st *state, c api.WireCallView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
-		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(wireDuration(c.Head))
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(callDuration(c.Head))
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `wirecall.templ`, Line: 65, Col: 31}
 		}

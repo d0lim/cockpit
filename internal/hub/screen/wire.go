@@ -65,10 +65,10 @@ func wireNotes(v api.WireView) []wireNote {
 		out = append(out, wireNote{ToneWarn, "The redaction rescan discarded the report bundle. This record is kept outside it and still opens."})
 	}
 	if v.Record != nil && v.Record.WithheldCalls > 0 {
-		out = append(out, wireNote{ToneWarn, wireCount(v.Record.WithheldCalls) + " failed the check that nothing secret remains, so only the caller, target, method, status and times were kept."})
+		out = append(out, wireNote{ToneWarn, callCount(v.Record.WithheldCalls) + " failed the check that nothing secret remains, so only the caller, target, method, status and times were kept."})
 	}
 	if v.Record != nil && v.Record.CallsDropped > 0 {
-		out = append(out, wireNote{ToneWarn, wireCount(v.Record.CallsDropped) + " did not fit the record and are missing from it."})
+		out = append(out, wireNote{ToneWarn, callCount(v.Record.CallsDropped) + " did not fit the record and are missing from it."})
 	}
 	if silent := silentRoutes(v.Routes); len(silent) > 0 {
 		out = append(out, wireNote{ToneInfo, "No call went through " + strings.Join(silent, ", ") + ". A service reaches a route only through its address variable, so check that its address reads it."})
@@ -76,7 +76,7 @@ func wireNotes(v api.WireView) []wireNote {
 	return out
 }
 
-func wireCount(n int) string {
+func callCount(n int) string {
 	if n == 1 {
 		return "1 call"
 	}
@@ -118,11 +118,11 @@ func wireStepOn(v api.WireView, s api.WireStep) bool {
 	return v.Scope == api.WireScopeStep && v.Flow == s.Flow && v.Step == s.Step
 }
 
-func (st *state) wireStepHref(s api.WireStep) string {
+func (st *state) callStepHref(s api.WireStep) string {
 	return st.href(map[string][]string{"flow": {s.Flow}, "step": {s.Step}, "scope": nil, "offset": nil, "call": nil, "open": nil})
 }
 
-func (st *state) wireOutsideHref() string {
+func (st *state) callOutsideHref() string {
 	return st.href(map[string][]string{"scope": {api.WireScopeOutside}, "flow": nil, "step": nil, "offset": nil, "call": nil, "open": nil})
 }
 
@@ -130,7 +130,7 @@ func (st *state) wireTakeHref(take string) string {
 	return st.href(map[string][]string{"take": {take}, "flow": nil, "step": nil, "scope": nil, "target": nil, "offset": nil, "call": nil, "open": nil})
 }
 
-func (st *state) wireTargetHref(target string) string {
+func (st *state) callTargetHref(target string) string {
 	set := map[string][]string{"target": nil, "offset": nil, "call": nil, "open": nil}
 	if target != "" {
 		set["target"] = []string{target}
@@ -138,15 +138,15 @@ func (st *state) wireTargetHref(target string) string {
 	return st.href(set)
 }
 
-func (st *state) wireCallHref(seq int64) string {
+func (st *state) callPickHref(seq int64) string {
 	return st.href(map[string][]string{"call": {strconv.FormatInt(seq, 10)}})
 }
 
-func (st *state) wireCloseHref() string {
+func (st *state) callCloseHref() string {
 	return st.href(map[string][]string{"call": nil})
 }
 
-func wireScrollKey(seq int64) string {
+func callScrollKey(seq int64) string {
 	return "call-" + strconv.FormatInt(seq, 10)
 }
 
@@ -165,7 +165,7 @@ func wireTakeRank(take string) int {
 	return 1
 }
 
-func (st *state) wireOffsetHref(offset int) string {
+func (st *state) callOffsetHref(offset int) string {
 	return st.href(map[string][]string{"offset": {itoa(max(offset, 0))}, "call": nil, "open": nil})
 }
 
@@ -197,7 +197,7 @@ func wirePageText(v api.WireView) string {
 	return "Calls " + itoa(v.Offset+1) + " to " + itoa(v.Offset+len(v.Calls)) + " of " + itoa(v.Total)
 }
 
-type wireRow struct {
+type callRow struct {
 	head   api.WireHead
 	offset string
 	band   string
@@ -210,7 +210,7 @@ func wireTimedHeading(v api.WireView) string {
 	return "During this step, not tied to it"
 }
 
-func wireBands(v api.WireView, rows []wireRow) []wireRow {
+func callBands(v api.WireView, rows []callRow) []callRow {
 	if v.Scope != api.WireScopeFlow {
 		return rows
 	}
@@ -221,20 +221,20 @@ func wireBands(v api.WireView, rows []wireRow) []wireRow {
 		}
 		rows[i].band = "Outside any step"
 		if s := rows[i].head.Step; s != "" {
-			rows[i].band = wireStepLabel(titles, s)
+			rows[i].band = callStepLabel(titles, s)
 		}
 	}
 	return rows
 }
 
-func wireRows(calls []api.WireHead) (linked, timed []wireRow) {
+func callRows(calls []api.WireHead) (linked, timed []callRow) {
 	if len(calls) == 0 {
 		return nil, nil
 	}
 	first := calls[0].Started
-	row := func(c api.WireHead) wireRow {
+	row := func(c api.WireHead) callRow {
 		ms := c.Started.Sub(first).Milliseconds()
-		return wireRow{head: c, offset: "+" + durationText(&ms)}
+		return callRow{head: c, offset: "+" + durationText(&ms)}
 	}
 	shown := map[int64]bool{}
 	for _, c := range calls {
@@ -265,11 +265,11 @@ func wireRows(calls []api.WireHead) (linked, timed []wireRow) {
 	return linked, timed
 }
 
-var wireIndents = []string{"", "pl-4", "pl-8", "pl-12", "pl-16"}
+var callIndents = []string{"", "pl-4", "pl-8", "pl-12", "pl-16"}
 
-func wireIndent(depth int) string { return wireIndents[min(depth, len(wireIndents)-1)] }
+func callIndent(depth int) string { return callIndents[min(depth, len(callIndents)-1)] }
 
-func wireDuration(h api.WireHead) string {
+func callDuration(h api.WireHead) string {
 	if h.Outcome == wire.OutcomeIncomplete && h.DurationMs == 0 {
 		return durationText(nil)
 	}
@@ -283,7 +283,7 @@ var wireOutcomes = map[wire.Outcome]string{
 	wire.OutcomeIncomplete: "incomplete",
 }
 
-func wireResult(h api.WireHead) (Tone, string) {
+func callResult(h api.WireHead) (Tone, string) {
 	switch {
 	case h.Status == 0:
 		return ToneWarn, wireOutcomes[h.Outcome]
@@ -295,4 +295,4 @@ func wireResult(h api.WireHead) (Tone, string) {
 
 func itoa64(n int64) string { return strconv.FormatInt(n, 10) }
 
-func wireStamp(t time.Time) string { return t.Local().Format("01-02 15:04:05.000") }
+func callStamp(t time.Time) string { return t.Local().Format("01-02 15:04:05.000") }

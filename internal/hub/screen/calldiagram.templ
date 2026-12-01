@@ -1,0 +1,87 @@
+package screen
+
+import "github.com/d0lim/cockpit/internal/hub/api"
+
+templ callViewBar(st *state, v api.WireView) {
+	<div class="flex flex-wrap items-center gap-2">
+		<nav class="seg" aria-label="Views">
+			for _, name := range callViewNames {
+				<a href={ templ.SafeURL(st.callViewHref(name)) } class={ templ.KV("seg-on", st.callViewName() == name) } hx-swap={ keepPlace }>{ callViewLabel(name) }</a>
+			}
+		</nav>
+		if st.callViewName() != callViewCalls {
+			<nav class="seg" aria-label="Which calls">
+				<a href={ templ.SafeURL(st.callTiesHref(false)) } class={ templ.KV("seg-on", !st.callTiedOnly()) } hx-swap={ keepPlace }>All calls</a>
+				<a href={ templ.SafeURL(st.callTiesHref(true)) } class={ templ.KV("seg-on", st.callTiedOnly()) } hx-swap={ keepPlace }>Tied to the step</a>
+			</nav>
+		}
+		<span class="text-xs text-muted">{ wirePageText(v) }</span>
+		if st.callViewName() != callViewCalls && len(v.Calls) > 0 {
+			<button type="button" class="pill ml-auto" data-copy={ callMermaid(st.callModel(v)) }>Copy as Mermaid</button>
+		}
+	</div>
+}
+
+templ callLegend() {
+	<p class="wire-legend">
+		<span class="wire-key wire-key-exact">proven by a span</span>
+		<span class="wire-key wire-key-nested">inferred from timing</span>
+		<span class="wire-key wire-key-background">background work</span>
+		<span class="wire-key wire-key-time">same time only</span>
+	</p>
+}
+
+templ callDiagram(s callScene) {
+	<div class="wire-scroll" tabindex="0" role="region" aria-label={ s.Label } data-scroll-box="calls">
+		<svg class="wire-svg wire-head" width={ callNum(s.Width) } height={ callNum(s.HeadHeight) } viewBox={ "0 0 " + callNum(s.Width) + " " + callNum(s.HeadHeight) } aria-hidden="true">
+			for _, p := range s.HeadPaths {
+				<path d={ p.D } class={ p.Class }></path>
+			}
+			for _, t := range s.Head {
+				@callSvgText(t)
+			}
+		</svg>
+		<svg class="wire-svg" width={ callNum(s.Width) } height={ callNum(s.Height) } viewBox={ "0 0 " + callNum(s.Width) + " " + callNum(s.Height) }>
+			for _, b := range s.Bands {
+				<rect x={ callNum(b.X) } y={ callNum(b.Y) } width={ callNum(b.W) } height={ callNum(b.H) } class={ b.Class }></rect>
+			}
+			for _, h := range s.Hits {
+				<a href={ templ.SafeURL(h.Href) } aria-label={ h.Label } data-seq={ itoa64(h.Seq) }>
+					<rect x="0" y={ callNum(h.Y) } width={ callNum(s.Width) } height={ callNum(h.H) } class={ "wire-hit", templ.KV("wire-hit-on", h.On) } if h.Here { data-scroll-here={ callScrollKey(h.Seq) } }></rect>
+				</a>
+			}
+			for _, p := range s.Lines {
+				<path d={ p.D } class={ p.Class }></path>
+			}
+			for _, b := range s.Bars {
+				<rect x={ callNum(b.X) } y={ callNum(b.Y) } width={ callNum(b.W) } height={ callNum(b.H) } class={ b.Class }></rect>
+			}
+			for _, p := range s.Paths {
+				<path d={ p.D } class={ p.Class }></path>
+			}
+			for _, t := range s.Texts {
+				if t.Href != "" {
+					<a href={ templ.SafeURL(t.Href) } aria-label="Show every repeat of this call">
+						@callSvgText(t)
+					</a>
+				} else {
+					@callSvgText(t)
+				}
+			}
+		</svg>
+	</div>
+}
+
+templ callSvgText(t callText) {
+	<text x={ callNum(t.X) } y={ callNum(t.Y) } class={ t.Class } if t.Anchor != "" {
+	text-anchor={ t.Anchor }
+}>
+		if t.Tag != "" {
+			<tspan class="wire-tag">{ t.Tag }</tspan>
+		}
+		{ t.Text }
+		if t.Note != "" {
+			<tspan class="wire-note">{ t.Note }</tspan>
+		}
+	</text>
+}

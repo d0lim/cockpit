@@ -29,14 +29,14 @@ const (
 )
 
 type seqEvent struct {
-	node  *wireNode
+	node  *callNode
 	reply bool
 	at    float64
 }
 
 type seqDraw struct {
-	scene   wireScene
-	links   wireLinks
+	scene   callScene
+	links   callLinks
 	lane    map[string]float64
 	active  map[string]int
 	asked   map[int64]float64
@@ -44,10 +44,10 @@ type seqDraw struct {
 	y       float64
 }
 
-func wireSequence(m wireModel, links wireLinks) wireScene {
+func callSequence(m callModel, links callLinks) callScene {
 	lanes := m.lanes()
 	d := seqDraw{links: links, lane: map[string]float64{}, active: map[string]int{}, asked: map[int64]float64{}, replied: map[int64]float64{}, y: 6}
-	d.scene = wireScene{Label: "Sequence of the calls", Width: seqGutter + seqLane*float64(len(lanes)), HeadHeight: seqHead}
+	d.scene = callScene{Label: "Sequence of the calls", Width: seqGutter + seqLane*float64(len(lanes)), HeadHeight: seqHead}
 	for i, name := range lanes {
 		d.lane[name] = seqGutter + seqLane*(float64(i)+0.5)
 		d.headName(name)
@@ -58,7 +58,7 @@ func wireSequence(m wireModel, links wireLinks) wireScene {
 		e := events[i]
 		if !e.reply && m.flow && e.node.head.Step != band {
 			band = e.node.head.Step
-			d.band(wireStepLabel(m.titles, band))
+			d.band(callStepLabel(m.titles, band))
 			seen = false
 		}
 		if seen && e.at-last >= seqGapMs {
@@ -79,7 +79,7 @@ func wireSequence(m wireModel, links wireLinks) wireScene {
 	return d.scene
 }
 
-func seqEvents(m wireModel) []seqEvent {
+func seqEvents(m callModel) []seqEvent {
 	events := make([]seqEvent, 0, len(m.nodes)*2)
 	for _, n := range m.nodes {
 		events = append(events, seqEvent{node: n, at: n.start}, seqEvent{node: n, reply: true, at: n.reply})
@@ -102,23 +102,23 @@ func seqEvents(m wireModel) []seqEvent {
 }
 
 func (d *seqDraw) headName(name string) {
-	x, text := d.lane[name], wireLaneName(name)
+	x, text := d.lane[name], callLaneName(name)
 	lines := []string{text}
 	if cut := strings.LastIndex(text[:min(len(text), seqLaneCap)], "-"); len(text) > seqLaneCap && cut > 0 {
-		lines = []string{text[:cut+1], wireCut(text[cut+1:], seqLaneCap)}
+		lines = []string{text[:cut+1], callCut(text[cut+1:], seqLaneCap)}
 	} else if len(text) > seqLaneCap {
-		lines = []string{wireCut(text, seqLaneCap)}
+		lines = []string{callCut(text, seqLaneCap)}
 	}
 	y := 21.0
 	if len(lines) == 2 {
 		y = 14
 	}
 	for i, line := range lines {
-		d.scene.Head = append(d.scene.Head, wireText{X: x, Y: y + float64(i)*12, Text: line, Class: "wire-name", Anchor: "middle"})
+		d.scene.Head = append(d.scene.Head, callText{X: x, Y: y + float64(i)*12, Text: line, Class: "wire-name", Anchor: "middle"})
 	}
 }
 
-func wireFit(text string, width float64) string {
+func callFit(text string, width float64) string {
 	used, room := 0.0, 0
 	for _, r := range text {
 		w := seqGlyph
@@ -126,7 +126,7 @@ func wireFit(text string, width float64) string {
 			w = seqWide
 		}
 		if used+w > width {
-			return wireCut(text, max(room, 2))
+			return callCut(text, max(room, 2))
 		}
 		used += w
 		room++
@@ -134,7 +134,7 @@ func wireFit(text string, width float64) string {
 	return text
 }
 
-func wireCut(text string, room int) string {
+func callCut(text string, room int) string {
 	runes := []rune(text)
 	if len(runes) <= room {
 		return text
@@ -143,20 +143,20 @@ func wireCut(text string, room int) string {
 }
 
 func (d *seqDraw) band(label string) {
-	d.scene.Bands = append(d.scene.Bands, wireRect{Y: d.y, W: d.scene.Width, H: 18, Class: "wire-band"})
-	d.text(wireText{X: 6, Y: d.y + 13, Text: wireFit(label, d.scene.Width-12), Class: "wire-name"})
+	d.scene.Bands = append(d.scene.Bands, callRect{Y: d.y, W: d.scene.Width, H: 18, Class: "wire-band"})
+	d.text(callText{X: 6, Y: d.y + 13, Text: callFit(label, d.scene.Width-12), Class: "wire-name"})
 	d.y += seqBandRow
 }
 
 func (d *seqDraw) gap(ms float64) {
-	d.scene.Lines = append(d.scene.Lines, wirePath{D: fmt.Sprintf("M0 %sH%s", wireNum(d.y+6), wireNum(d.scene.Width)), Class: "wire-gap"})
-	d.text(wireText{X: d.scene.Width - 6, Y: d.y + 9, Text: wireMs(ms) + " later", Class: "wire-dim wire-small wire-halo", Anchor: "end"})
+	d.scene.Lines = append(d.scene.Lines, callPath{D: fmt.Sprintf("M0 %sH%s", callNum(d.y+6), callNum(d.scene.Width)), Class: "wire-gap"})
+	d.text(callText{X: d.scene.Width - 6, Y: d.y + 9, Text: callMs(ms) + " later", Class: "wire-dim wire-small wire-halo", Anchor: "end"})
 	d.y += seqGapRow
 }
 
-func (d *seqDraw) text(t wireText) { d.scene.Texts = append(d.scene.Texts, t) }
+func (d *seqDraw) text(t callText) { d.scene.Texts = append(d.scene.Texts, t) }
 
-func (d *seqDraw) request(m wireModel, n *wireNode, paired bool) {
+func (d *seqDraw) request(m callModel, n *callNode, paired bool) {
 	h := n.head
 	from, to := d.lane[h.Caller], d.lane[h.Target]
 	self := h.Caller == h.Target
@@ -177,13 +177,13 @@ func (d *seqDraw) request(m wireModel, n *wireNode, paired bool) {
 		height = seqPairRow
 	}
 	d.scene.hit(d.links, h, d.y, height)
-	d.text(wireText{X: 4, Y: y + 3, Text: "+" + wireMs(n.start), Class: "wire-dim wire-small"})
+	d.text(callText{X: 4, Y: y + 3, Text: "+" + callMs(n.start), Class: "wire-dim wire-small"})
 	d.label(m, n, min(from, to)+6, d.y+10)
-	class := wireEvidence(h)
+	class := callEvidence(h)
 	if self {
-		d.scene.Paths = append(d.scene.Paths, wirePath{D: fmt.Sprintf("M%s %sh20v9h-16", wireNum(from+4), wireNum(y)), Class: "wire-line " + class})
-		d.tip(from+4, y+9, -1, class, wireHollow(h))
-		d.text(wireText{X: from + 28, Y: y + 8, Text: wireStatusText(h) + " · " + wireMs(wireMillis(n)), Class: wireResultClass(h)})
+		d.scene.Paths = append(d.scene.Paths, callPath{D: fmt.Sprintf("M%s %sh20v9h-16", callNum(from+4), callNum(y)), Class: "wire-line " + class})
+		d.tip(from+4, y+9, -1, class, callHollow(h))
+		d.text(callText{X: from + 28, Y: y + 8, Text: callStatusText(h) + " · " + callMs(callMillis(n)), Class: callResultClass(h)})
 		d.replied[h.Seq] = y + 9
 		d.active[h.Target] = targetLevel
 	} else {
@@ -192,8 +192,8 @@ func (d *seqDraw) request(m wireModel, n *wireNode, paired bool) {
 			start = from + dir*seqBarHalf + float64(callerLevel-1)*seqBarStep
 		}
 		tip := to - dir*seqBarHalf + float64(targetLevel)*seqBarStep
-		d.scene.Paths = append(d.scene.Paths, wirePath{D: fmt.Sprintf("M%s %sL%s %s", wireNum(start), wireNum(y), wireNum(tip-dir*5), wireNum(y)), Class: "wire-line " + class})
-		d.tip(tip, y, dir, class, wireHollow(h))
+		d.scene.Paths = append(d.scene.Paths, callPath{D: fmt.Sprintf("M%s %sL%s %s", callNum(start), callNum(y), callNum(tip-dir*5), callNum(y)), Class: "wire-line " + class})
+		d.tip(tip, y, dir, class, callHollow(h))
 	}
 	d.cause(m, n, from, y)
 	d.y += height
@@ -207,10 +207,10 @@ func (d *seqDraw) tip(x, y, dir float64, class string, hollow bool) {
 	if hollow {
 		class += " wire-open"
 	}
-	d.scene.Paths = append(d.scene.Paths, wirePath{D: fmt.Sprintf("M%s %sl%s -3.4v6.8z", wireNum(x), wireNum(y), wireNum(-dir*7)), Class: "wire-tip " + class})
+	d.scene.Paths = append(d.scene.Paths, callPath{D: fmt.Sprintf("M%s %sl%s -3.4v6.8z", callNum(x), callNum(y), callNum(-dir*7)), Class: "wire-tip " + class})
 }
 
-func (d *seqDraw) label(m wireModel, n *wireNode, x, y float64) {
+func (d *seqDraw) label(m callModel, n *callNode, x, y float64) {
 	h := n.head
 	spare := 6.0
 	if n.fold != nil {
@@ -220,22 +220,22 @@ func (d *seqDraw) label(m wireModel, n *wireNode, x, y float64) {
 	if _, inside := m.shown[h.Parent]; h.Parent != 0 && !inside {
 		tag = "↖#" + itoa64(h.Parent) + " "
 	}
-	room := max(int((d.scene.Width-x-spare)/wireCharWidth), 14) - len([]rune(h.Method)) - 1 - len([]rune(tag))
-	d.text(wireText{X: x, Y: y, Tag: tag, Text: h.Method + " " + wireShortPath(h.Path, room), Class: "wire-halo"})
+	room := max(int((d.scene.Width-x-spare)/callCharWidth), 14) - len([]rune(h.Method)) - 1 - len([]rune(tag))
+	d.text(callText{X: x, Y: y, Tag: tag, Text: h.Method + " " + callShortPath(h.Path, room), Class: "wire-halo"})
 	if n.fold != nil {
-		d.text(wireText{X: d.scene.Width - 6, Y: y, Text: "×" + itoa(len(n.fold)), Note: " every " + wireMs(wireFoldEvery(n.fold)), Class: "wire-fold wire-halo", Anchor: "end", Href: d.links.unfold(h.Seq)})
+		d.text(callText{X: d.scene.Width - 6, Y: y, Text: "×" + itoa(len(n.fold)), Note: " every " + callMs(callFoldEvery(n.fold)), Class: "wire-fold wire-halo", Anchor: "end", Href: d.links.unfold(h.Seq)})
 	}
 }
 
-func (d *seqDraw) cause(m wireModel, n *wireNode, x, y float64) {
+func (d *seqDraw) cause(m callModel, n *callNode, x, y float64) {
 	parent := m.shown[n.head.Parent]
 	if parent == nil || n.head.Link != "traced" || parent.reply >= n.start || parent.head.Target != n.head.Caller {
 		return
 	}
-	d.scene.Lines = append(d.scene.Lines, wirePath{D: fmt.Sprintf("M%s %sV%s", wireNum(x), wireNum(d.asked[parent.head.Seq]), wireNum(y)), Class: "wire-cause"})
+	d.scene.Lines = append(d.scene.Lines, callPath{D: fmt.Sprintf("M%s %sV%s", callNum(x), callNum(d.asked[parent.head.Seq]), callNum(y)), Class: "wire-cause"})
 }
 
-func (d *seqDraw) lateReply(n *wireNode) {
+func (d *seqDraw) lateReply(n *callNode) {
 	h := n.head
 	if h.Caller == h.Target {
 		return
@@ -246,47 +246,47 @@ func (d *seqDraw) lateReply(n *wireNode) {
 	d.y += seqReply
 }
 
-func (d *seqDraw) reply(n *wireNode, y float64) {
+func (d *seqDraw) reply(n *callNode, y float64) {
 	h := n.head
 	from, to := d.lane[h.Target], d.lane[h.Caller]
 	dir := 1.0
 	if to < from {
 		dir = -1
 	}
-	class := wireEvidence(h)
+	class := callEvidence(h)
 	d.replied[h.Seq] = y
 	start := from + dir*seqBarHalf + float64(n.level)*seqBarStep
 	d.scene.Paths = append(d.scene.Paths,
-		wirePath{D: fmt.Sprintf("M%s %sL%s %s", wireNum(start), wireNum(y), wireNum(to), wireNum(y)), Class: "wire-reply " + class},
-		wirePath{D: fmt.Sprintf("M%s %sL%s %sL%s %s", wireNum(to-dir*5), wireNum(y-3), wireNum(to), wireNum(y), wireNum(to-dir*5), wireNum(y+3)), Class: "wire-line " + class})
+		callPath{D: fmt.Sprintf("M%s %sL%s %s", callNum(start), callNum(y), callNum(to), callNum(y)), Class: "wire-reply " + class},
+		callPath{D: fmt.Sprintf("M%s %sL%s %sL%s %s", callNum(to-dir*5), callNum(y-3), callNum(to), callNum(y), callNum(to-dir*5), callNum(y+3)), Class: "wire-line " + class})
 	right := max(from, to)
-	t := wireText{X: right + 7, Y: y + 3, Text: wireStatusText(h) + " · " + wireMs(wireMillis(n)), Class: wireResultClass(h)}
+	t := callText{X: right + 7, Y: y + 3, Text: callStatusText(h) + " · " + callMs(callMillis(n)), Class: callResultClass(h)}
 	if right+74 > d.scene.Width {
 		t.X, t.Y, t.Anchor = right-7, y-2, "end"
 	}
 	d.text(t)
 }
 
-func wireResultClass(h api.WireHead) string {
+func callResultClass(h api.WireHead) string {
 	if h.Status == 0 || h.Status >= 400 {
 		return "wire-bad wire-small wire-halo"
 	}
 	return "wire-dim wire-small wire-halo"
 }
 
-func (d *seqDraw) finish(m wireModel, lanes []string) {
+func (d *seqDraw) finish(m callModel, lanes []string) {
 	s := &d.scene
 	s.Height = d.y + 8
 	for _, name := range lanes {
 		x := d.lane[name]
-		s.Lines = append([]wirePath{{D: fmt.Sprintf("M%s 0V%s", wireNum(x), wireNum(s.Height)), Class: "wire-lifeline"}}, s.Lines...)
-		s.HeadPaths = append(s.HeadPaths, wirePath{D: fmt.Sprintf("M%s %sV%s", wireNum(x), wireNum(seqHead-6), wireNum(seqHead)), Class: "wire-lifeline"})
+		s.Lines = append([]callPath{{D: fmt.Sprintf("M%s 0V%s", callNum(x), callNum(s.Height)), Class: "wire-lifeline"}}, s.Lines...)
+		s.HeadPaths = append(s.HeadPaths, callPath{D: fmt.Sprintf("M%s %sV%s", callNum(x), callNum(seqHead-6), callNum(seqHead)), Class: "wire-lifeline"})
 	}
 	for _, n := range m.nodes {
 		h := n.head
 		asked, replied := d.asked[h.Seq], d.replied[h.Seq]
 		if h.Caller != h.Target && replied-asked > 13 {
-			s.Bars = append(s.Bars, wireRect{X: d.lane[h.Target] - seqBarHalf + float64(n.level)*seqBarStep, Y: asked, W: seqBarHalf * 2, H: replied - asked, Class: "wire-active"})
+			s.Bars = append(s.Bars, callRect{X: d.lane[h.Target] - seqBarHalf + float64(n.level)*seqBarStep, Y: asked, W: seqBarHalf * 2, H: replied - asked, Class: "wire-active"})
 		}
 	}
 }

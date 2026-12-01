@@ -28,7 +28,7 @@ templ wireCallPanel(st *state) {
 							<span class="ml-1">{ c.Why }</span>
 						</p>
 					</div>
-					<p class="text-xs text-muted">Call { itoa64(c.Head.Seq) } · started { wireStamp(c.Head.Started) } · { wireOutcomes[c.Head.Outcome] }</p>
+					<p class="text-xs text-muted">Call { itoa64(c.Head.Seq) } · started { callStamp(c.Head.Started) } · { wireOutcomes[c.Head.Outcome] }</p>
 				</div>
 			}
 		</section>
@@ -36,7 +36,7 @@ templ wireCallPanel(st *state) {
 }
 
 templ wireCallClose(st *state) {
-	<a class="close-x" href={ templ.SafeURL(st.wireCloseHref()) } hx-swap={ keepPlace } data-panel-close aria-label="Close the picked call" title="Close (Esc)">×</a>
+	<a class="close-x" href={ templ.SafeURL(st.callCloseHref()) } hx-swap={ keepPlace } data-panel-close aria-label="Close the picked call" title="Close (Esc)">×</a>
 }
 
 templ wireCallProblem(st *state, text string) {
@@ -59,10 +59,10 @@ templ wireCallHead(st *state, c api.WireCallView) {
 			@wireCallClose(st)
 		</div>
 		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-			if tone, text := wireResult(c.Head); true {
+			if tone, text := callResult(c.Head); true {
 				@badge(tone, text)
 			}
-			<span>{ wireDuration(c.Head) }</span>
+			<span>{ callDuration(c.Head) }</span>
 			if !c.Call.Withheld {
 				<span>·</span>
 				<span>{ wireSize(c.Call.Request.Size) } sent, { wireSize(c.Call.Response.Size) } back</span>

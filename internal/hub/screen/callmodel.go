@@ -12,47 +12,47 @@ import (
 )
 
 const (
-	wireViewSequence = "sequence"
-	wireViewTrace    = "trace"
-	wireViewCalls    = "calls"
-	wireTiesOnly     = "only"
-	wireFoldAt       = 3
+	callViewSequence = "sequence"
+	callViewTrace    = "trace"
+	callViewCalls    = "calls"
+	callTiesOnly     = "only"
+	callFoldAt       = 3
 )
 
 var (
-	wireDigits    = regexp.MustCompile(`[0-9]+`)
-	wireRunner    = "cockpit-runner"
-	wireViewNames = []string{wireViewSequence, wireViewTrace, wireViewCalls}
+	callDigits    = regexp.MustCompile(`[0-9]+`)
+	callRunner    = "cockpit-runner"
+	callViewNames = []string{callViewSequence, callViewTrace, callViewCalls}
 )
 
-type wireNode struct {
+type callNode struct {
 	head  api.WireHead
 	start float64
 	reply float64
 	end   float64
-	fold  []*wireNode
-	kids  []*wireNode
+	fold  []*callNode
+	kids  []*callNode
 	level int
 }
 
-type wireModel struct {
-	nodes  []*wireNode
-	shown  map[int64]*wireNode
+type callModel struct {
+	nodes  []*callNode
+	shown  map[int64]*callNode
 	flow   bool
 	titles map[string]string
 }
 
-func wireStepLabel(titles map[string]string, step string) string {
+func callStepLabel(titles map[string]string, step string) string {
 	if title := titles[step]; title != "" {
 		return "step " + step + " · " + title
 	}
 	return "step " + step
 }
 
-func wireMillis(n *wireNode) float64 { return n.end - n.start }
+func callMillis(n *callNode) float64 { return n.end - n.start }
 
-func newWireModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool) wireModel {
-	m := wireModel{shown: map[int64]*wireNode{}, flow: flow}
+func newCallModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool) callModel {
+	m := callModel{shown: map[int64]*callNode{}, flow: flow}
 	if len(calls) == 0 {
 		return m
 	}
@@ -62,13 +62,13 @@ func newWireModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool
 			base = c.Started
 		}
 	}
-	var kept []*wireNode
-	bySeq := map[int64]*wireNode{}
+	var kept []*callNode
+	bySeq := map[int64]*callNode{}
 	for _, c := range calls {
 		if tiedOnly && !api.WireLinkTied(c.Link) {
 			continue
 		}
-		n := &wireNode{head: c, start: float64(c.Started.Sub(base)) / 1e6}
+		n := &callNode{head: c, start: float64(c.Started.Sub(base)) / 1e6}
 		n.end = n.start + float64(c.DurationMs)
 		if !c.Finished.IsZero() {
 			n.end = float64(c.Finished.Sub(base)) / 1e6
@@ -79,7 +79,7 @@ func newWireModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool
 		}
 		kept, bySeq[c.Seq] = append(kept, n), n
 	}
-	var roots []*wireNode
+	var roots []*callNode
 	for _, n := range kept {
 		if parent := bySeq[n.head.Parent]; parent != nil && parent != n {
 			parent.kids = append(parent.kids, n)
@@ -88,17 +88,17 @@ func newWireModel(calls []api.WireHead, tiedOnly, flow bool, open map[int64]bool
 		}
 	}
 	m.collect(roots, open)
-	slices.SortStableFunc(m.nodes, func(a, b *wireNode) int {
+	slices.SortStableFunc(m.nodes, func(a, b *callNode) int {
 		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.head.Seq, b.head.Seq))
 	})
 	return m
 }
 
-func (m *wireModel) collect(list []*wireNode, open map[int64]bool) {
-	groups := map[string][]*wireNode{}
+func (m *callModel) collect(list []*callNode, open map[int64]bool) {
+	groups := map[string][]*callNode{}
 	var order []string
 	for _, n := range list {
-		key := wireShape(n)
+		key := callShape(n)
 		if _, seen := groups[key]; !seen {
 			order = append(order, key)
 		}
@@ -106,7 +106,7 @@ func (m *wireModel) collect(list []*wireNode, open map[int64]bool) {
 	}
 	for _, key := range order {
 		group := groups[key]
-		if len(group) >= wireFoldAt && !open[group[0].head.Seq] {
+		if len(group) >= callFoldAt && !open[group[0].head.Seq] {
 			group[0].fold = group
 			group = group[:1]
 		}
@@ -118,27 +118,27 @@ func (m *wireModel) collect(list []*wireNode, open map[int64]bool) {
 	}
 }
 
-func wireShape(n *wireNode) string {
+func callShape(n *callNode) string {
 	h := n.head
 	kids := make([]string, 0, len(n.kids))
 	for _, k := range n.kids {
-		kids = append(kids, wireShape(k))
+		kids = append(kids, callShape(k))
 	}
 	slices.Sort(kids)
-	return strings.Join([]string{h.Caller, h.Target, h.Method, wirePathShape(h.Path), itoa(h.Status), string(h.Link), h.Step}, "\x00") + "[" + strings.Join(kids, ",") + "]"
+	return strings.Join([]string{h.Caller, h.Target, h.Method, callPathShape(h.Path), itoa(h.Status), string(h.Link), h.Step}, "\x00") + "[" + strings.Join(kids, ",") + "]"
 }
 
-func wirePathShape(path string) string {
+func callPathShape(path string) string {
 	parts := strings.Split(path, "/")
 	for i, part := range parts {
 		if len(part) >= 12 && strings.ContainsAny(part, "0123456789") {
 			parts[i] = "#"
 		}
 	}
-	return wireDigits.ReplaceAllString(strings.Join(parts, "/"), "#")
+	return callDigits.ReplaceAllString(strings.Join(parts, "/"), "#")
 }
 
-func wireFoldEvery(fold []*wireNode) float64 {
+func callFoldEvery(fold []*callNode) float64 {
 	gaps := make([]float64, 0, len(fold)-1)
 	for i := 1; i < len(fold); i++ {
 		gaps = append(gaps, fold[i].start-fold[i-1].start)
@@ -147,7 +147,7 @@ func wireFoldEvery(fold []*wireNode) float64 {
 	return gaps[len(gaps)/2]
 }
 
-func (m wireModel) lanes() []string {
+func (m callModel) lanes() []string {
 	var out []string
 	add := func(name string) {
 		if !slices.Contains(out, name) {
@@ -155,8 +155,8 @@ func (m wireModel) lanes() []string {
 		}
 	}
 	for _, n := range m.nodes {
-		if n.head.Caller == wireRunner {
-			add(wireRunner)
+		if n.head.Caller == callRunner {
+			add(callRunner)
 			break
 		}
 	}
@@ -167,14 +167,14 @@ func (m wireModel) lanes() []string {
 	return out
 }
 
-func wireLaneName(name string) string {
-	if name == wireRunner {
+func callLaneName(name string) string {
+	if name == callRunner {
 		return "runner"
 	}
 	return name
 }
 
-func wireMs(ms float64) string {
+func callMs(ms float64) string {
 	switch {
 	case ms < 1:
 		return strconv.FormatFloat(ms, 'f', 1, 64) + "ms"
@@ -186,7 +186,7 @@ func wireMs(ms float64) string {
 	return strconv.FormatFloat(ms/1000, 'f', 1, 64) + "s"
 }
 
-func wireEvidence(h api.WireHead) string {
+func callEvidence(h api.WireHead) string {
 	class := "wire-ev-" + string(h.Link)
 	if h.Status == 0 || h.Status >= 400 {
 		class += " wire-failed"
@@ -194,18 +194,18 @@ func wireEvidence(h api.WireHead) string {
 	return class
 }
 
-func wireHollow(h api.WireHead) bool {
+func callHollow(h api.WireHead) bool {
 	return h.Link == wire.LinkTime || h.Link == wire.LinkBackground || h.Link == wire.LinkNone
 }
 
-func wireStatusText(h api.WireHead) string {
+func callStatusText(h api.WireHead) string {
 	if h.Status == 0 {
 		return wireOutcomes[h.Outcome]
 	}
 	return itoa(h.Status)
 }
 
-func wireShortPath(path string, room int) string {
+func callShortPath(path string, room int) string {
 	if path == "" {
 		return "(path not kept)"
 	}

@@ -195,7 +195,7 @@ func wireRegion(st *state) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = flowTreeNav(st.callTree(v), wirePick(v)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = flowTreeNav(st.wireTree(v), wirePick(v)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -698,7 +698,7 @@ func wireRoutes(st *state, v api.WireView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var34 templ.SafeURL
-			templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireTargetHref("")))
+			templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callTargetHref("")))
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 123, Col: 49}
 			}
@@ -747,7 +747,7 @@ func wireRoutes(st *state, v api.WireView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var38 templ.SafeURL
-				templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireTargetHref(r.Name)))
+				templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callTargetHref(r.Name)))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 125, Col: 54}
 				}
@@ -786,7 +786,7 @@ func wireRoutes(st *state, v api.WireView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var41 string
-				templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.ResolveAttributeValue(wireCount(r.Calls) + " in this take")
+				templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.ResolveAttributeValue(callCount(r.Calls) + " in this take")
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 125, Col: 195}
 				}
@@ -842,21 +842,21 @@ func wireCalls(st *state, v api.WireView) templ.Component {
 			templ_7745c5c3_Var43 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = wireViewBar(st, v).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = callViewBar(st, v).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if st.wireViewName() == wireViewCalls {
+		if st.callViewName() == callViewCalls {
 			templ_7745c5c3_Err = wireCallRows(st, v).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else if len(v.Calls) > 0 {
-			templ_7745c5c3_Err = wireDiagram(st.wireScene(v)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = callDiagram(st.callScene(v)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = wireLegend().Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = callLegend().Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -872,7 +872,7 @@ func wireCalls(st *state, v api.WireView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var44 templ.SafeURL
-				templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireOffsetHref(v.Offset - v.Limit)))
+				templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callOffsetHref(v.Offset - v.Limit)))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 142, Col: 79}
 				}
@@ -891,7 +891,7 @@ func wireCalls(st *state, v api.WireView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var45 templ.SafeURL
-				templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireOffsetHref(v.Offset + v.Limit)))
+				templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callOffsetHref(v.Offset + v.Limit)))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 145, Col: 79}
 				}
@@ -934,9 +934,9 @@ func wireCallRows(st *state, v api.WireView) templ.Component {
 			templ_7745c5c3_Var46 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		if linked, timed := wireRows(v.Calls); true {
+		if linked, timed := callRows(v.Calls); true {
 			if len(linked) > 0 {
-				templ_7745c5c3_Err = wireTable(st, wireBands(v, linked)).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = callTable(st, callBands(v, linked)).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -963,7 +963,7 @@ func wireCallRows(st *state, v api.WireView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = wireTable(st, wireBands(v, timed)).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = callTable(st, callBands(v, timed)).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -977,7 +977,7 @@ func wireCallRows(st *state, v api.WireView) templ.Component {
 	})
 }
 
-func wireTable(st *state, rows []wireRow) templ.Component {
+func callTable(st *state, rows []callRow) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1093,7 +1093,7 @@ func wireTable(st *state, rows []wireRow) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var55 string
-				templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.ResolveAttributeValue(wireScrollKey(r.head.Seq))
+				templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.ResolveAttributeValue(callScrollKey(r.head.Seq))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 178, Col: 274}
 				}
@@ -1123,7 +1123,7 @@ func wireTable(st *state, rows []wireRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var57 = []any{wireIndent(r.head.Depth)}
+			var templ_7745c5c3_Var57 = []any{callIndent(r.head.Depth)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var57...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1146,7 +1146,7 @@ func wireTable(st *state, rows []wireRow) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var59 templ.SafeURL
-			templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.wireCallHref(r.head.Seq)))
+			templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(st.callPickHref(r.head.Seq)))
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 182, Col: 83}
 			}
@@ -1247,7 +1247,7 @@ func wireTable(st *state, rows []wireRow) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if tone, text := wireResult(r.head); true {
+			if tone, text := callResult(r.head); true {
 				templ_7745c5c3_Err = badge(tone, text).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -1277,7 +1277,7 @@ func wireTable(st *state, rows []wireRow) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var66 string
-			templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(wireDuration(r.head))
+			templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(callDuration(r.head))
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `wire.templ`, Line: 204, Col: 77}
 			}

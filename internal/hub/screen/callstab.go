@@ -115,14 +115,14 @@ func (st *state) stepCallsNote(flow string, s contract.FlowStep) string {
 	if !listed {
 		return ""
 	}
-	return wireCallsShort(n)
+	return callsShort(n)
 }
 
-func wireCallsShort(n int) string {
+func callsShort(n int) string {
 	if n == 0 {
 		return "no calls"
 	}
-	return wireCount(n)
+	return callCount(n)
 }
 
 func (st *state) callStep(c api.WireCallView) (*contract.FlowSummary, *contract.FlowStep) {
