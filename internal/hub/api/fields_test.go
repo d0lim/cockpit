@@ -18,19 +18,21 @@ const (
 var marshaler = reflect.TypeFor[json.Marshaler]()
 
 var responseTypes = map[string]reflect.Type{
-	"RunItem":      reflect.TypeFor[RunItem](),
-	"RunDetail":    reflect.TypeFor[RunDetail](),
-	"HubList":      reflect.TypeFor[HubList](),
-	"ReportView":   reflect.TypeFor[ReportView](),
-	"ExecView":     reflect.TypeFor[ExecView](),
-	"FlowView":     reflect.TypeFor[FlowView](),
-	"SourceView":   reflect.TypeFor[SourceView](),
-	"SignalsView":  reflect.TypeFor[SignalsView](),
-	"KitView":      reflect.TypeFor[KitView](),
-	"WireView":     reflect.TypeFor[WireView](),
-	"WireCallView": reflect.TypeFor[WireCallView](),
-	"Imported":     reflect.TypeFor[Imported](),
-	"Problem":      reflect.TypeFor[Problem](),
+	"RunItem":        reflect.TypeFor[RunItem](),
+	"RunDetail":      reflect.TypeFor[RunDetail](),
+	"HubList":        reflect.TypeFor[HubList](),
+	"ReportView":     reflect.TypeFor[ReportView](),
+	"ExecView":       reflect.TypeFor[ExecView](),
+	"FlowView":       reflect.TypeFor[FlowView](),
+	"SourceView":     reflect.TypeFor[SourceView](),
+	"SignalsView":    reflect.TypeFor[SignalsView](),
+	"KitView":        reflect.TypeFor[KitView](),
+	"CallsView":      reflect.TypeFor[CallsView](),
+	"TracedCallView": reflect.TypeFor[TracedCallView](),
+	"WireView":       reflect.TypeFor[WireView](),
+	"WireCallView":   reflect.TypeFor[WireCallView](),
+	"Imported":       reflect.TypeFor[Imported](),
+	"Problem":        reflect.TypeFor[Problem](),
 }
 
 func custom(t reflect.Type) bool {

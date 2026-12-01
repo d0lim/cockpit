@@ -63,9 +63,12 @@ type Deps struct {
 type api struct {
 	d     Deps
 	wires *wireCache
+	calls *callsCache
 }
 
-func newAPI(d Deps) *api { return &api{d: d, wires: newWireCache(time.Now)} }
+func newAPI(d Deps) *api {
+	return &api{d: d, wires: newWireCache(time.Now), calls: newCallsCache(time.Now)}
+}
 
 func (a *api) log() *slog.Logger {
 	if a.d.Log == nil {
@@ -96,6 +99,8 @@ func (a *api) routes() []routeSpec {
 		{http.MethodGet, "/api/runs/{id}/source", a.source},
 		{http.MethodGet, "/api/runs/{id}/events", a.runEvents},
 		{http.MethodGet, "/api/runs/{id}/signals", a.signals},
+		{http.MethodGet, "/api/runs/{id}/calls", a.callsView},
+		{http.MethodGet, "/api/runs/{id}/calls/{seq}", a.tracedCall},
 		{http.MethodGet, "/api/runs/{id}/wire", a.wireView},
 		{http.MethodGet, "/api/runs/{id}/wire/{seq}", a.wireCall},
 	}
