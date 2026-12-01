@@ -59,6 +59,7 @@ runs:
       run: |
         "$GITHUB_ACTION_PATH/scripts/action-install.sh"
     - name: Restore the build cache
+      id: restore
       if: inputs.build-cache == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
@@ -78,7 +79,7 @@ runs:
       run: |
         "$GITHUB_ACTION_PATH/scripts/action-run.sh"
     - name: Save the build cache
-      if: always() && inputs.build-cache == 'true' && steps.run.outputs.build-cache-hash != ''
+      if: always() && inputs.build-cache == 'true' && steps.run.outputs.build-cache-hash != '' && steps.restore.outputs.cache-matched-key != format('cockpit-build-{0}-{1}-{2}', runner.os, runner.arch, steps.run.outputs.build-cache-hash)
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ${{ runner.temp }}/cockpit-build-cache
