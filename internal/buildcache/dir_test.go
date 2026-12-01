@@ -3,6 +3,7 @@ package buildcache
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/d0lim/cockpit/internal/ports/porttest"
@@ -10,6 +11,7 @@ import (
 
 var dirMutations = []porttest.Mutation{
 	{"a path that would change a cache reference is refused", "drop the character checks in Parse", "red: the paths with a comma, an equals sign, a quote, a dollar sign and a newline parse", "TestABuildCachePathBecomesAbsoluteAndCleanAndAPathThatWouldChangeACacheReferenceIsRefused"},
+	{"a refused path is not echoed in the error", "print raw with %q in the error of Parse", "red: the error of a refused path names the path", "TestABuildCachePathBecomesAbsoluteAndCleanAndAPathThatWouldChangeACacheReferenceIsRefused"},
 	{"only a plain service name gets references", "drop the serviceName check in Dir.Refs", "red: the service .. gets references that lead out of the directory", "TestOnlyAPlainServiceNameGetsReferencesAndOnlyWhenTheCacheIsSet"},
 	{"a directory that was not set gives no references", "drop the Set check in Dir.Refs", "red: the zero Dir gives app references", "TestOnlyAPlainServiceNameGetsReferencesAndOnlyWhenTheCacheIsSet"},
 }
@@ -29,9 +31,13 @@ func TestABuildCachePathBecomesAbsoluteAndCleanAndAPathThatWouldChangeACacheRefe
 	}
 	refused := 0
 	for _, raw := range []string{"/tmp/a,dest=/etc", "/tmp/a=b", `/tmp/a"b`, "/tmp/$HOME", "/tmp/a\nb", ""} {
-		if got, err := Parse(raw); err == nil {
+		got, err := Parse(raw)
+		switch {
+		case err == nil:
 			t.Errorf("%q parses to %q", raw, got.Path())
-		} else {
+		case raw != "" && (strings.Contains(err.Error(), raw) || !strings.Contains(err.Error(), "cannot carry")):
+			t.Errorf("the error %q names the path or not the reason", err)
+		default:
 			refused++
 		}
 	}

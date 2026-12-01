@@ -1,7 +1,7 @@
 package buildcache
 
 import (
-	"fmt"
+	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,14 +18,14 @@ type Dir struct {
 
 func Parse(raw string) (Dir, error) {
 	if raw == "" {
-		return Dir{}, fmt.Errorf("the build cache directory is empty")
+		return Dir{}, errors.New("the build cache directory is empty")
 	}
 	abs, err := filepath.Abs(raw)
 	if err != nil {
 		return Dir{}, err
 	}
 	if strings.ContainsAny(abs, `,="$`) || strings.ContainsFunc(abs, unicode.IsControl) {
-		return Dir{}, fmt.Errorf("the build cache directory %q holds a comma, an equals sign, a double quote, a dollar sign or a control character, which a cache reference cannot carry", raw)
+		return Dir{}, errors.New("the build cache directory holds a comma, an equals sign, a double quote, a dollar sign or a control character, which a cache reference cannot carry")
 	}
 	return Dir{path: abs}, nil
 }
