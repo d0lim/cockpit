@@ -11,6 +11,7 @@ const (
 	seqGutter  = 46.0
 	seqLane    = 104.0
 	seqHead    = 36.0
+	seqFold    = 104.0
 	seqPairRow = 32.0
 	seqCallRow = 24.0
 	seqSelfRow = 30.0
@@ -45,7 +46,7 @@ type seqDraw struct {
 func callSequence(m callModel, links callLinks) callScene {
 	lanes := m.lanes()
 	d := seqDraw{links: links, lane: map[string]float64{}, active: map[string]int{}, asked: map[int64]float64{}, replied: map[int64]float64{}, y: 6}
-	d.scene = callScene{Label: "Sequence of the calls", Width: seqGutter + seqLane*float64(len(lanes)), HeadHeight: seqHead}
+	d.scene = callScene{Label: "Sequence of the calls", Width: seqGutter + seqLane*float64(len(lanes)) + m.foldRoom(), HeadHeight: seqHead}
 	for i, name := range lanes {
 		d.lane[name] = seqGutter + seqLane*(float64(i)+0.5)
 		d.headName(name, m.laneLabel(name))
@@ -212,7 +213,7 @@ func (d *seqDraw) label(m callModel, n *callNode, x, y float64) {
 	h := n.head
 	spare := 6.0
 	if n.fold != nil {
-		spare = 104
+		spare = seqFold
 	}
 	tag := ""
 	if _, inside := m.shown[h.Parent]; h.Parent != 0 && !inside {

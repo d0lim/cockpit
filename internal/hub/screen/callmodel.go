@@ -238,3 +238,12 @@ func (h callHead) shortPath(room int) string {
 	}
 	return "…" + string(runes[len(runes)-max(room-1, 1):])
 }
+
+func (m callModel) foldRoom() float64 {
+	for _, n := range m.shown {
+		if n.fold != nil {
+			return seqFold
+		}
+	}
+	return 0
+}
