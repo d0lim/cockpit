@@ -72,6 +72,9 @@ func (t *tier) walk(i, started int) {
 	seen := map[*span]bool{a: true}
 	for {
 		if j, ok := t.reached(i, a); ok {
+			if t.state[j] == walking {
+				break
+			}
 			t.below(i, j, started)
 			return
 		}
@@ -107,7 +110,7 @@ func (t *tier) below(i, j, started int) {
 	t.tie(j)
 	parent := t.calls[j]
 	t.calls[i].Parent = parent.Seq
-	if t.state[j] == done && parent.Tied {
+	if parent.Tied {
 		t.place(i, LinkTraced, t.window[j], true)
 		if t.window[i] == t.window[j] {
 			t.calls[i].Depth = parent.Depth + 1

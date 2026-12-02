@@ -119,7 +119,7 @@ The **steps** of the view are the `step:` spans of the run trace in the order th
 | `none` | the call started outside every window, and nothing above ties it |
 
 - A call without a caller side walks from its target side, which is a root or has a parent the stream does not hold. A call of rule 5 outside every window therefore falls to `none`.
-- A walk that comes back to a span it passed breaks there.
+- A walk that comes back to a span it passed breaks there. So does a walk that reaches a call whose own walk is the one that led to it, when the span chains of two calls lead to each other: the call reached second takes no parent, and the first keeps it as its parent. Calls are walked in the order of their numbers, and a walk that reaches a parent walks that parent first.
 - When the walk reaches a span that is the target side of several calls (rule 4), the earliest of them is the parent.
 
 A call is **tied** to a step when it is `exact`, or `traced` below a tied call. A tied call belongs to its parent's step, so work that a step started and that ran on into a later step stays with the step that caused it. Every other call is listed under the step whose window it started in, and outside every step when there is none. A `traced` call below an untied parent takes the parent's step only when it started outside every window. `depth` counts the tied links that lead to a call within its step.

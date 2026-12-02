@@ -139,6 +139,23 @@ func TestAWalkThatComesBackToASpanItPassedBreaksThere(t *testing.T) {
 	}
 }
 
+func TestTwoCallsWhoseSpanChainsLeadToEachOtherBreakWhereTheSecondWalkComesBack(t *testing.T) {
+	cycle := []contract.Signal{
+		sp{trace: "w3c:t1", id: "w3c:a", parent: "w3c:b", service: "orders", start: 50, end: 60}.signal(),
+		sp{trace: "w3c:t1", id: "w3c:b", parent: "w3c:a", service: "ledger", start: 50, end: 60}.signal(),
+	}
+	before := derive(cycle...)
+	first, second := bySpans(t, before, "w3c:a", "w3c:b"), bySpans(t, before, "w3c:b", "w3c:a")
+	if first.Link != LinkTraced || first.Parent != second.Seq || first.Step != NoStep || second.Link != LinkNone || second.Parent != 0 || second.Step != NoStep {
+		t.Fatalf("before the report: first %+v, second %+v", first, second)
+	}
+	rec := with(cycle...)
+	first, second = bySpans(t, rec, "w3c:a", "w3c:b"), bySpans(t, rec, "w3c:b", "w3c:a")
+	if first.Link != LinkTraced || first.Parent != second.Seq || stepOf(rec, first) != "alpha/a1" || second.Link != LinkTime || second.Parent != 0 || stepOf(rec, second) != "alpha/a1" {
+		t.Fatalf("inside a window: first %+v, second %+v", first, second)
+	}
+}
+
 func TestTheEarliestOfSeveralCallsIntoOneConsumerIsTheParent(t *testing.T) {
 	rec := with(
 		sp{trace: "w3c:t1", id: "w3c:p1", service: "orders", kind: producer, start: 10, end: 11}.signal(),
