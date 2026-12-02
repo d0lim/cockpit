@@ -30,6 +30,11 @@ type callsWorld struct {
 
 func newCallsWorld(t *testing.T) *callsWorld {
 	t.Helper()
+	return newCallsWorldCaps(t, signal.DefaultCaps())
+}
+
+func newCallsWorldCaps(t *testing.T, caps signal.Caps) *callsWorld {
+	t.Helper()
 	w := &callsWorld{}
 	masker := func(string) *mask.Masker {
 		if w.learned.Load() {
@@ -40,7 +45,7 @@ func newCallsWorld(t *testing.T) *callsWorld {
 	var src streamSource
 	w.f = newFixture(t, func(d *Deps) { d.Signals, d.Mask = &src, masker })
 	w.f.seed(runMeta(1, lifecycle.State{Phase: lifecycle.Done, Env: lifecycle.EnvUp, Verdict: lifecycle.VerdictFailed}, doneUp))
-	stream, err := signal.Open(w.f.runDir(rid(1)), signal.Options{Masker: func() *mask.Masker { return masker("") }, Caps: signal.DefaultCaps()})
+	stream, err := signal.Open(w.f.runDir(rid(1)), signal.Options{Masker: func() *mask.Masker { return masker("") }, Caps: caps})
 	if err != nil {
 		t.Fatal(err)
 	}

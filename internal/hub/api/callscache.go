@@ -21,6 +21,7 @@ type callsRun struct {
 	source  string
 	next    int64
 	dropped int64
+	lost    int64
 	table   *calls.Table
 	rec     *calls.Record
 	titles  map[wireStepKey]string
@@ -96,13 +97,18 @@ func (c *callsCache) read(r *Reader, id string) (callsRead, error) {
 }
 
 func (run *callsRun) fold(r *Reader, id string) (bool, error) {
-	changed := false
+	changed, first := false, true
 	for {
 		page, source, err := r.signalPage(id, signal.ReadRequest{After: run.next, Limit: callsReadPage})
 		if err != nil {
 			return false, err
 		}
-		if source != run.source {
+		lost := spanDrops(page.Dropped)
+		moved := first && lost != run.lost
+		if first {
+			run.lost, first = lost, false
+		}
+		if source != run.source || moved {
 			stale := run.next != 0
 			run.source, run.next, run.table, changed = source, 0, calls.NewTable(callsSpanLimit), true
 			if stale {
@@ -118,4 +124,14 @@ func (run *callsRun) fold(r *Reader, id string) (bool, error) {
 		}
 		run.next = page.Next
 	}
+}
+
+func spanDrops(dropped map[string]int64) int64 {
+	var n int64
+	for reason, count := range dropped {
+		if reason != signal.ReasonContainerQuota {
+			n += count
+		}
+	}
+	return n
 }

@@ -1,12 +1,15 @@
 package api
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/d0lim/cockpit/internal/contract"
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
 	"github.com/d0lim/cockpit/internal/mask"
 	"github.com/d0lim/cockpit/internal/report"
@@ -30,6 +33,14 @@ func (a *askedSource) Read(id string, req signal.ReadRequest) (signal.ReadRespon
 	return a.s.Read(req)
 }
 
+func (a *askedSource) takeAsks(id string) []int64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	asks := a.asked[id]
+	a.asked[id] = nil
+	return asks
+}
+
 func (a *askedSource) firstAsk(t *testing.T, id string) int64 {
 	t.Helper()
 	a.mu.Lock()
@@ -51,7 +62,12 @@ type cacheWorld struct {
 
 func newCacheWorld(t *testing.T, runs int) *cacheWorld {
 	t.Helper()
-	w := &cacheWorld{callsWorld: newCallsWorld(t), clock: callsBase}
+	return newCacheWorldCaps(t, runs, signal.DefaultCaps())
+}
+
+func newCacheWorldCaps(t *testing.T, runs int, caps signal.Caps) *cacheWorld {
+	t.Helper()
+	w := &cacheWorld{callsWorld: newCallsWorldCaps(t, caps), clock: callsBase}
 	w.src = &askedSource{s: w.stream, asked: map[string][]int64{}}
 	done := lifecycle.State{Phase: lifecycle.Done, Env: lifecycle.EnvUp, Verdict: lifecycle.VerdictPassed}
 	for n := 2; n <= runs; n++ {
@@ -132,5 +148,45 @@ func TestTheCacheKeepsFourRunsAndLetsARunGoAfterTenIdleMinutes(t *testing.T) {
 	w.read(t, 5)
 	if after := w.src.firstAsk(t, rid(5)); after != 0 {
 		t.Fatalf("eleven idle minutes let a run go: asked after %d", after)
+	}
+}
+
+func (w *cacheWorld) outside(t *testing.T) CallsView {
+	t.Helper()
+	v, err := w.reader.Calls(rid(1), CallsQuery{Scope: WireScopeOutside})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func leafCall(n int) contract.Signal {
+	return svcSpan("w3c:t"+fmt.Sprint(n), "w3c:c"+fmt.Sprint(n), "", "ledger", "POST /entries", contract.SpanKindClient, 10*n, 10*n+5, nil)
+}
+
+func logLine(n int) contract.Signal {
+	return contract.Signal{Kind: contract.SignalKindEvent, Collector: signal.LogCollector, TSSource: contract.TimeSourceContainer,
+		Attrs: contract.Attrs{signal.ContainerAttr: "ledger"}, Event: &contract.EventBody{Body: fmt.Sprintf("line %d", n)}}
+}
+
+func TestTheCacheStartsOverWhenTheStreamDropsASpanItAlreadyRead(t *testing.T) {
+	caps := signal.DefaultCaps()
+	caps.PerService, caps.PerContainer = 2, 1
+	w := newCacheWorldCaps(t, 1, caps)
+	w.add(t, leafCall(1), leafCall(2))
+	if v := w.outside(t); v.Total != 2 || w.src.firstAsk(t, rid(1)) != 0 {
+		t.Fatalf("first read %+v", v)
+	}
+	w.add(t, logLine(1), logLine(2))
+	v := w.outside(t)
+	asks := w.src.takeAsks(rid(1))
+	if v.Total != 2 || len(asks) == 0 || slices.Contains(asks, 0) {
+		t.Fatalf("a dropped log line keeps the cache: total %d, asked after %v", v.Total, asks)
+	}
+	w.add(t, leafCall(3))
+	v = w.outside(t)
+	asks = w.src.takeAsks(rid(1))
+	if v.Total != 2 || v.Dropped != 1 || len(asks) < 2 || asks[0] == 0 || !slices.Contains(asks[1:], 0) {
+		t.Fatalf("the quota dropped the first span, so the cache reads again from the start: total %d, dropped %d, asked after %v", v.Total, v.Dropped, asks)
 	}
 }
