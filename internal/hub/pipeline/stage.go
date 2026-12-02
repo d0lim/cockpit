@@ -13,6 +13,7 @@ import (
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
 	"github.com/d0lim/cockpit/internal/hub/stages"
 	"github.com/d0lim/cockpit/internal/hub/store"
+	"github.com/d0lim/cockpit/internal/version"
 )
 
 type stageFunc func(ctx context.Context, l *live) (outcome, error)
@@ -62,7 +63,7 @@ func prepare(ctx context.Context, l *live) (outcome, error) {
 		return outcome{}, fmt.Errorf("cannot import the runner image: %w", err)
 	}
 	pin := contract.RunnerImage{Tag: img.Tag, ID: img.ID}
-	if _, err := l.st.PatchMeta(l.id, func(m *store.Meta) { m.RunnerImage = &pin }); err != nil {
+	if _, err := l.st.PatchMeta(l.id, func(m *store.Meta) { m.RunnerImage, m.CockpitVersion = &pin, version.String() }); err != nil {
 		return outcome{}, err
 	}
 	l.env.Image = img.Tag
