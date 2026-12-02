@@ -3,10 +3,13 @@ package screen
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/d0lim/cockpit/internal/contract"
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
+	"github.com/d0lim/cockpit/internal/hub/sse"
 )
 
 func TestTheCallsScreenOpensOnTheFailedStepAndCountsEachStepThatRan(t *testing.T) {
@@ -147,5 +150,37 @@ func TestEveryNoteOfTheCallsSaysOneFactWhenItHolds(t *testing.T) {
 	_, _, untied := g.get("/runs/" + rid(1) + "/calls")
 	if !strings.Contains(untied, "holds no step span of the runner") || strings.Contains(untied, tracedUntied) {
 		t.Fatal("a run that ended without runner spans does not say its calls are not tied")
+	}
+}
+
+func TestThePickedCallPanelIsRedrawnWithTheCallsWhenAnEarlierSpanMovesTheNumbers(t *testing.T) {
+	f := newFixture(t)
+	f.seed(runMeta(1, lifecycle.State{Phase: lifecycle.Testing, Env: lifecycle.EnvUp}, doneUp))
+	writeTracedSuite(t, f)
+	f.signals.add(tracedServiceSpans()[:3]...)
+	path := "/runs/" + rid(1) + "/calls?call=2&view=calls"
+	_, _, body := f.get(path)
+	if panel := section(t, body, tracedPanelID); !strings.Contains(panel, "orders → ledger") {
+		t.Fatalf("canary: call 2 is the call from orders to ledger: %s", panel)
+	}
+	screen, err := f.sc.Resolve(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(screen.Signals, tracedPanelID) || !slices.Contains(screen.Touches[sse.KindRuns], tracedPanelID) {
+		t.Fatalf("the panel is not redrawn on new signals and run changes: %+v", screen)
+	}
+	f.signals.add(serviceSpan("w3c:t2", "w3c:k1", "", "billing", "GET", contract.SpanKindClient, 5, 8, contract.Attrs{"server.address": "mail"}))
+	raw, err := screen.Render(context.Background(), []string{"calls", tracedPanelID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := section(t, string(raw), tracedPanelID)
+	if !strings.Contains(panel, "cockpit-runner → orders") || strings.Contains(panel, "orders → ledger") || !strings.Contains(string(raw), `data-scroll-here="call-2"`) {
+		t.Fatalf("after the numbers moved, the panel should describe the new call 2: %s", panel)
+	}
+	_, _, plain := f.get("/runs/" + rid(1) + "/calls")
+	if !strings.Contains(plain, `<section id="`+tracedPanelID+`" hidden></section>`) {
+		t.Fatal("without a picked call the page should still hold the panel region for a redraw to target")
 	}
 }
