@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/d0lim/cockpit/internal/buildcache"
+	"github.com/d0lim/cockpit/internal/compose"
 	"github.com/d0lim/cockpit/internal/contract"
 	hubstages "github.com/d0lim/cockpit/internal/hub/stages"
 	"github.com/d0lim/cockpit/internal/seal"
@@ -17,10 +19,36 @@ const (
 )
 
 func (r *run) build(ctx context.Context) (string, error) {
-	if err := r.env.Build(ctx); err != nil {
+	const done = "builder and compose build finished"
+	if !r.opts.BuildCache.Set() {
+		if err := r.env.Build(ctx); err != nil {
+			return "", err
+		}
+		if r.noCache != "" {
+			r.logger.Warn("the build cache is skipped", "run", r.meta.ID, "reason", r.noCache)
+			return done + "; build cache skipped: " + r.noCache, nil
+		}
+		return done, nil
+	}
+	res, err := r.opts.BuildCache.Run(ctx, r.env.Build, r.env.Masker.Finder())
+	if err != nil {
 		return "", err
 	}
-	return "builder and compose build finished", nil
+	if d := res.Dropped; d != nil {
+		r.logger.Warn("the build cache gate dropped the new cache", "run", r.meta.ID, "service", d.Service, "file", r.mask(d.File), "reason", r.mask(d.Reason))
+	}
+	return done + "; " + res.String(), nil
+}
+
+func (r *run) checkCacheExport(ctx context.Context) string {
+	if !r.opts.BuildCache.Set() {
+		return ""
+	}
+	if ok, why := compose.CacheExport(ctx, r.deps.Docker); !ok {
+		r.noCache, r.opts.BuildCache, r.env.BuildCache = why, buildcache.Dir{}, buildcache.Dir{}
+		return "; build cache skipped: " + why
+	}
+	return ""
 }
 
 func (r *run) sealProbes(ctx context.Context) (string, error) {

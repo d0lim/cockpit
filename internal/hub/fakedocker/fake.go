@@ -3,7 +3,6 @@ package fakedocker
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -32,6 +31,7 @@ const (
 type Call struct {
 	Args []string
 	Env  []string
+	Dir  string
 }
 
 type Fake struct {
@@ -57,6 +57,7 @@ type Fake struct {
 	ManifestImage   string
 	TagID           string
 	PinnedGone      bool
+	ClassicStore    bool
 	EnvFiles        map[string]string
 	OnSpawn         func(pgid int)
 	Steps           []contract.ResultStep
@@ -134,7 +135,7 @@ func Verb(args []string) string {
 
 func (f *Fake) run(ctx context.Context, cmd compose.Command) (compose.Result, error) {
 	f.mu.Lock()
-	f.calls = append(f.calls, Call{Args: slices.Clone(cmd.Args), Env: slices.Clone(cmd.Env)})
+	f.calls = append(f.calls, Call{Args: slices.Clone(cmd.Args), Env: slices.Clone(cmd.Env), Dir: cmd.Dir})
 	f.mu.Unlock()
 	verb := Verb(cmd.Args)
 	if f.OnVerb != nil {
@@ -148,6 +149,8 @@ func (f *Fake) run(ctx context.Context, cmd compose.Command) (compose.Result, er
 		return out("29.0.0"), nil
 	case "compose version":
 		return out("2.29.0"), nil
+	case "buildx", "info":
+		return f.builder(verb), nil
 	case "run":
 		return f.envgen(cmd.Args)
 	case "compose config":
@@ -209,14 +212,6 @@ func (f *Fake) run(ctx context.Context, cmd compose.Command) (compose.Result, er
 }
 
 func out(s string) compose.Result { return compose.Result{Stdout: []byte(s + "\n")} }
-
-func probeLines(rc int) string {
-	var lines []string
-	for i := 1; i <= 4; i++ {
-		lines = append(lines, fmt.Sprintf("probe=%d rc=%d", i, rc))
-	}
-	return strings.Join(lines, "\n")
-}
 
 func (f *Fake) inspect(ref string) (compose.Result, error) {
 	tagID := f.TagID

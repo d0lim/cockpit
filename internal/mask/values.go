@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-func replacer(mode Mode, known []string) *strings.Replacer {
+func needles(mode Mode, known []string) []string {
 	seen := map[string]bool{}
 	var olds []string
 	for _, v := range known {
@@ -26,12 +26,16 @@ func replacer(mode Mode, known []string) *strings.Replacer {
 			}
 		}
 	}
-	if len(olds) == 0 {
-		return nil
-	}
 	slices.SortFunc(olds, func(a, b string) int {
 		return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b))
 	})
+	return olds
+}
+
+func replacer(mode Mode, olds []string) *strings.Replacer {
+	if len(olds) == 0 {
+		return nil
+	}
 	pairs := make([]string, 0, 2*len(olds))
 	for _, x := range olds {
 		pairs = append(pairs, x, mode.cover(x))

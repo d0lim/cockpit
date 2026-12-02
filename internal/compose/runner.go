@@ -22,7 +22,7 @@ type RunnerResult struct {
 }
 
 func (p Project) docker(ctx context.Context, step string, args ...string) (Result, error) {
-	return p.run(ctx, step, args)
+	return p.run(ctx, step, Command{Args: args})
 }
 
 func (p Project) masked(out []byte) []string {
