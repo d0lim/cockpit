@@ -47,6 +47,9 @@ outputs:
   archive:
     description: The bundle archive path, when one was written.
     value: ${{ steps.run.outputs.archive }}
+  build-cache:
+    description: used when the gate passed the new build cache, skipped when the builder could not export one, dropped when the gate dropped it; empty without the input or when the run stopped before its build.
+    value: ${{ steps.run.outputs.build-cache }}
 runs:
   using: composite
   steps:

@@ -53,8 +53,10 @@ jobs:
           VERDICT: ${{ steps.cockpit.outputs.verdict }}
           EXIT_CODE: ${{ steps.cockpit.outputs.exit-code }}
           ARCHIVE: ${{ steps.cockpit.outputs.archive }}
+          BUILD_CACHE: ${{ steps.cockpit.outputs.build-cache }}
         run: |
           test "$VERDICT" = passed
+          test "$BUILD_CACHE" = used
           test "$EXIT_CODE" = 0
           tar -tzf "$ARCHIVE" | grep -q '/report/summary.json$'
           test -f "$RUNNER_TEMP/cockpit-build-cache/app/index.json"

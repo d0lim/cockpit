@@ -118,6 +118,12 @@ func TestTheActionInstallsAMatchingReleaseAndRefusesAChangedArchive(t *testing.T
 
 func runAction(t *testing.T, cockpitScript string, leftover bool, env ...string) (string, string) {
 	t.Helper()
+	output, summary, _ := runActionLog(t, cockpitScript, leftover, env...)
+	return output, summary
+}
+
+func runActionLog(t *testing.T, cockpitScript string, leftover bool, env ...string) (string, string, string) {
+	t.Helper()
 	bin, work, project := t.TempDir(), t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(bin, "cockpit"), []byte(cockpitScript), 0o755)
 	if _, err := exec.LookPath("sha256sum"); err != nil {
@@ -137,15 +143,16 @@ func runAction(t *testing.T, cockpitScript string, leftover bool, env ...string)
 		"GITHUB_OUTPUT="+output, "GITHUB_STEP_SUMMARY="+summary, "GITHUB_ACTION_PATH="+filepath.Dir(wd),
 		"GITHUB_RUN_ID=1", "GITHUB_RUN_ATTEMPT=1", "COCKPIT_PROJECT="+project, "COCKPIT_ARCHIVE=cockpit-run.tar.gz", "COCKPIT_SUITE=")
 	cmd.Env = append(cmd.Env, env...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("action-run.sh: %v\n%s", err, out)
+	log, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("action-run.sh: %v\n%s", err, log)
 	}
 	data, err := os.ReadFile(output)
 	if err != nil {
 		t.Fatal(err)
 	}
 	written, _ := os.ReadFile(summary)
-	return string(data), string(written)
+	return string(data), string(written), string(log)
 }
 
 func TestTheActionPublishesOnlyAnArchiveThisRunWrote(t *testing.T) {
