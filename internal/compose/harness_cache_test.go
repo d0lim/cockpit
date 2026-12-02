@@ -62,7 +62,7 @@ func mapValue(n *yaml.Node, path ...string) *yaml.Node {
 
 func TestWithABuildCacheOnlyTheServicesThatDeclareBuildGetOverridingCacheReferences(t *testing.T) {
 	doc, node := cachedHarness(t, nil)
-	for key, want := range map[string]string{"cache_from": "type=local,src=/var/cache/cockpit/app", "cache_to": "type=local,dest=/var/cache/cockpit/app.next,mode=max"} {
+	for key, want := range map[string]string{"cache_from": "type=local,src=/var/cache/cockpit/app", "cache_to": "type=local,dest=/var/cache/cockpit/app.next,mode=min"} {
 		ref := mapValue(&node, "services", "app", "build", key)
 		if ref == nil || ref.Tag != "!override" || len(ref.Content) != 1 || ref.Content[0].Value != want {
 			t.Errorf("app build.%s is %+v, want !override [%s]", key, ref, want)
