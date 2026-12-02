@@ -201,6 +201,9 @@ func TestTheCallTreeOfAnExecTakeListsThatTakesFlowsWithItsOwnOutcomes(t *testing
 			t.Errorf("the exec take lacks %q", want)
 		}
 	}
+	if !strings.Contains(region, `/calls?scope=outside" data-twin>Open in Calls<`) || !strings.Contains(first, `/calls?flow=beta&amp;step=b1" data-twin>Open in Calls<`) {
+		t.Fatal("the exec take should link to the calls outside any step, and the suite take to its own step")
+	}
 	if strings.Contains(region, "flow=alpha") || strings.Contains(region, ">basic<") || strings.Contains(region, ">Source<") {
 		t.Fatalf("the exec take offers a flow it did not run, or the panes of the suite's run: %s", region)
 	}

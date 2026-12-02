@@ -43,7 +43,7 @@ templ wireRegion(st *state) {
 					<p class={ "notice", "tone-" + string(n.tone) }>{ n.text }</p>
 				}
 				<p class="text-sm">
-					<a class="link" href={ templ.SafeURL(st.twinHref("calls", v.Scope, v.Flow, v.Step)) } data-twin>Open in Calls</a>
+					<a class="link" href={ templ.SafeURL(st.wireTwin(v)) } data-twin>Open in Calls</a>
 					<span class="text-xs text-muted">who called whom, read from the spans the services exported</span>
 				</p>
 				@wireTakes(st, v)

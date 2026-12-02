@@ -232,6 +232,13 @@ func (st *state) twinHref(screen, scope, flow, step string) string {
 	return "/runs/" + st.run.ID + "/" + screen + "?" + q.Encode()
 }
 
+func (st *state) wireTwin(v api.WireView) string {
+	if v.Take != wire.SuiteTake {
+		return st.twinHref("calls", api.WireScopeOutside, "", "")
+	}
+	return st.twinHref("calls", v.Scope, v.Flow, v.Step)
+}
+
 func (st *state) tracedTwin(v api.CallsView) string {
 	if isPending(*st.run) {
 		return st.twinHref("wire", st.query.Get("scope"), st.query.Get("flow"), st.query.Get("step"))
