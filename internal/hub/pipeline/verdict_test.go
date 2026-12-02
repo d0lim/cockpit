@@ -11,13 +11,16 @@ import (
 	"github.com/d0lim/cockpit/internal/hub/fakedocker"
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
 	"github.com/d0lim/cockpit/internal/hub/scheduler"
+	"github.com/d0lim/cockpit/internal/hub/store"
 	"github.com/d0lim/cockpit/internal/ports/porttest"
+	"github.com/d0lim/cockpit/internal/version"
 )
 
 var verdictMutations = []porttest.Mutation{
 	{"OOM, the time limit and exit codes outside 0 and 1 close as error", "skip the runner checks in ReportBundle", "red: an OOM-killed or exit-3 runner passes", "TestRunnerOOMTimeLimitAndExitCodesOutsideZeroAndOneCloseAsErrorAndExitOneFails"},
 	{"a runner identity that differs from the pin closes as error with both values", "skip IdentityMismatch", "red: a foreign runner image passes", "TestRunnerIdentityDifferentFromThePinClosesAsErrorNamingBothValues"},
 	{"a runner version differs only when both sides name a revision or a release", "make SameVersion return true", "red: runner 1.0.1 under hub 1.0.0 passes", "TestRunnerIdentityDifferentFromThePinClosesAsErrorNamingBothValues"},
+	{"a queued run takes the version of the hub that pins its runner", "drop the cockpitVersion stamp in prepare", "red: a run queued under 0.0.1 closes as error with a runner identity mismatch", "TestARunQueuedUnderAnEarlierHubIsCheckedAgainstTheHubThatPinsItsRunner"},
 	{"the tag is checked against the pinned ID before the runner runs", "skip EnsurePinned in runSuite", "red: no retag or re-import before compose run runner", "TestTagPointingAwayFromThePinnedIDIsRepairedBeforeTheRunnerRuns"},
 	{"runner lines pass the run redactor before events and meta tail", "skip the mask in live.say and in Project.masked", "red: the planted token appears in the events or the tail", "TestPlantedSecretInRunnerLogsNeverReachesEventsOrTheMetaTailInPlaintext"},
 	{"lines that are only a declared secret file name stay out of the tail", "drop the CredentialPathOnly filter in tail", "red: config/app.secrets appears in the tail", "TestPlantedSecretInRunnerLogsNeverReachesEventsOrTheMetaTailInPlaintext"},
@@ -83,6 +86,22 @@ func TestRunnerIdentityDifferentFromThePinClosesAsErrorNamingBothValues(t *testi
 	}
 	if len(versions) != 6 {
 		t.Fatal(len(versions))
+	}
+}
+
+func TestARunQueuedUnderAnEarlierHubIsCheckedAgainstTheHubThatPinsItsRunner(t *testing.T) {
+	w := newWorld(t, nil, nil)
+	m := w.submitWith(func(id string) {
+		if _, err := w.hub.Store().PatchMeta(id, func(m *store.Meta) { m.CockpitVersion = "0.0.1" }); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if m.Verdict != lifecycle.VerdictPassed || m.CockpitVersion != version.String() || strings.Contains(m.Notice, "identity") {
+		t.Fatalf("state %+v version %q notice %q", m.State, m.CockpitVersion, m.Notice)
+	}
+	foreign := newWorld(t, func(f *fakedocker.Fake) { f.Version = "0.0.1" }, nil).submit()
+	if foreign.Verdict != lifecycle.VerdictError || !strings.Contains(foreign.Notice, "version 0.0.1") {
+		t.Fatalf("canary: a runner of another version still closes as error: %+v %q", foreign.State, foreign.Notice)
 	}
 }
 
