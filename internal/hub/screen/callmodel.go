@@ -128,7 +128,7 @@ func callShape(n *callNode) string {
 		kids = append(kids, callShape(k))
 	}
 	slices.Sort(kids)
-	return strings.Join([]string{h.Caller, h.Target, h.Method, callPathShape(h.Path), itoa(h.Status), string(h.Link), h.Step}, "\x00") + "[" + strings.Join(kids, ",") + "]"
+	return strings.Join([]string{h.Caller, h.Target, h.Method, callPathShape(h.Path), itoa(h.Status), strconv.FormatBool(h.Failed), string(h.Link), h.Step}, "\x00") + "[" + strings.Join(kids, ",") + "]"
 }
 
 func callPathShape(path string) string {
