@@ -99,6 +99,14 @@ func readText(attrs contract.Attrs, kind contract.SpanKind, f field) string {
 }
 
 func (a attribute) read(text string, kind contract.SpanKind) string {
+	out := a.value(text, kind)
+	if a.field == fieldPath && catchAll(out) {
+		return ""
+	}
+	return out
+}
+
+func (a attribute) value(text string, kind contract.SpanKind) string {
 	switch a.as {
 	case asHost:
 		if u, err := url.Parse(text); err == nil {
@@ -114,9 +122,6 @@ func (a attribute) read(text string, kind contract.SpanKind) string {
 		if kind != contract.SpanKindProducer {
 			return ""
 		}
-	}
-	if a.field == fieldPath && catchAll(text) {
-		return ""
 	}
 	return text
 }
@@ -163,11 +168,21 @@ func nameWords(name string) (method, path string) {
 		switch {
 		case method == "" && slices.Contains(httpMethods, upper):
 			method = upper
-		case path == "" && strings.HasPrefix(word, "/"):
+		case path == "" && strings.HasPrefix(word, "/") && !catchAll(word):
 			path = noQuery(word)
 		}
 	}
 	return method, path
+}
+
+func nameWithoutQueries(name string) string {
+	words := strings.Split(name, " ")
+	for i, word := range words {
+		if strings.HasPrefix(word, "/") || strings.Contains(word, "://") {
+			words[i] = noQuery(word)
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 func noQuery(path string) string {

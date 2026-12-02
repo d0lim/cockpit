@@ -52,13 +52,13 @@ The call's **client span** is its caller side when that side is a runner call or
 - `method` and `status` read the client span first and the target side second. `path` reads the target side first, so a server's route template wins over the raw path its caller sent, and the client span second. The table in [the attributes the calls read](#the-attributes-the-calls-read) gives the keys and their order.
 - A runner call's client-span fields are the attributes `method`, `path` and `status` of its `call:` span, and its address is its `host` attribute without the port.
 - `method` is in upper case. When no attribute gives one, a word of the span name that is an HTTP method (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `TRACE`, `CONNECT`) does.
-- `path` has no query. When no attribute gives one, a word of the span name that starts with `/` does. When neither a method nor a path is found, the path is the span name cut to 120 characters, so a database or custom span still reads.
+- `path` has no query. When no attribute gives one, a word of the span name that starts with `/` does. When neither a method nor a path is found, the path is the span name cut to 120 characters, so a database or custom span still reads. Every word of that name that starts with `/` or holds `://` loses its query first, and a `?` in any other word, such as a placeholder of a database statement, stays.
 - `status` is a whole number from 100 to 599, written as a number or as a string of digits. Any other value is no status, and a call without one has status 0.
 - A span name is read in the same order as the attributes of that field.
 
 ## The attributes the calls read
 
-Each field takes the first key in this table that has a value, in the order of the rows for that field. A value the field cannot read counts as none, such as a URL without a host or a status that is not a whole number from 100 to 599. A path with a segment `*`, `**` or `{*<name>}` is a catch-all route that names no route, so it counts as none too, and a server that forwards everything under one such route lets the path its caller sent show. The address is read from the client span only.
+Each field takes the first key in this table that has a value, in the order of the rows for that field. A value the field cannot read counts as none, such as a URL without a host or a status that is not a whole number from 100 to 599. A path with a segment `*`, `**` or `{*<name>}` is a catch-all route that names no route, so it counts as none too, whether it comes from a key, the path of a URL or a word of the span name, and a server that forwards everything under one such route lets the path its caller sent show. The address is read from the client span only.
 
 | Key | Read for | Read as |
 |---|---|---|

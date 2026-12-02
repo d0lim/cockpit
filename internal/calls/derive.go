@@ -120,7 +120,7 @@ func (e edge) call() Call {
 	c.Method = pick(client.method, target.method, client.nameMethod, target.nameMethod)
 	c.Path = pick(target.path, client.path, target.namePath, client.namePath)
 	if c.Method == "" && c.Path == "" {
-		c.Path = cut(pick(targetName, clientName))
+		c.Path = cut(nameWithoutQueries(pick(targetName, clientName)))
 	}
 	c.Status = cmp.Or(client.status, target.status)
 	switch {

@@ -99,7 +99,15 @@ func TestACatchAllRouteOfTheTargetLetsThePathTheCallerSentShow(t *testing.T) {
 		}
 		checked++
 	}
-	c := clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys"}, contract.Attrs{"uri": "/console/{id}/star*"}, "", "")
+	c := clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys"}, contract.Attrs{"http.url": "http://ledger/console/**"}, "", "")
+	if c.Path != "/console/keys" {
+		t.Fatalf("a catch-all path of a URL of the target should let the caller's path show, got %q", c.Path)
+	}
+	c = clientServer(t, nil, nil, "http post /console/keys", "GET /console/**")
+	if c.Path != "/console/keys" || c.Method != "POST" {
+		t.Fatalf("a catch-all word of the target name should let the caller's name show, got %+v", c)
+	}
+	c = clientServer(t, contract.Attrs{"url.full": "http://ledger:8080/console/keys"}, contract.Attrs{"uri": "/console/{id}/star*"}, "", "")
 	if c.Path != "/console/{id}/star*" || checked != 4 {
 		t.Fatalf("a route that only contains a star is a route: %q after %d catch-all routes", c.Path, checked)
 	}
@@ -126,6 +134,25 @@ func TestMethodAndPathFallBackToSpanNameWordsAndThenToTheCutName(t *testing.T) {
 	c = clientServer(t, nil, nil, "select entries", "")
 	if c.Path != "w3c:s1" {
 		t.Fatalf("the target name wins before the client name: %q", c.Path)
+	}
+}
+
+func TestACutNameLosesTheQueryOfItsUrlWordsAndKeepsAnyOtherQuestionMark(t *testing.T) {
+	cases := map[string]string{
+		"https://payments/charge?customer=42":            "https://payments/charge",
+		"charge https://payments/charge?customer=42 now": "charge https://payments/charge now",
+		"lookup /charges/7?customer=42":                  "/charges/7",
+		"SELECT * FROM t WHERE id = ?":                   "SELECT * FROM t WHERE id = ?",
+	}
+	checked := 0
+	for name, want := range cases {
+		if c := clientServer(t, nil, nil, "", name); c.Path != want {
+			t.Errorf("name %q: path %q, want %q", name, c.Path, want)
+		}
+		checked++
+	}
+	if checked != 4 {
+		t.Fatal("case count")
 	}
 }
 
