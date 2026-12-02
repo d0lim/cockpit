@@ -33,6 +33,10 @@ inputs:
     description: true records the calls between the run's services into the bundle (cockpit run --wire). The commit must declare wire.routes.
     required: false
     default: "false"
+  build-cache:
+    description: true restores the image layers an earlier run of this repository built, passes cockpit run --build-cache, and saves the layers after the run.
+    required: false
+    default: "true"
 outputs:
   verdict:
     description: passed, failed, error or aborted; empty when the run stopped before its suite.
@@ -43,6 +47,9 @@ outputs:
   archive:
     description: The bundle archive path, when one was written.
     value: ${{ steps.run.outputs.archive }}
+  build-cache:
+    description: used when the gate passed the new build cache, skipped when the builder could not export one, dropped when the gate dropped it; empty without the input or when the run stopped before its build.
+    value: ${{ steps.run.outputs.build-cache }}
 runs:
   using: composite
   steps:
@@ -54,6 +61,14 @@ runs:
         ACTION_REF: ${{ github.action_ref }}
       run: |
         "$GITHUB_ACTION_PATH/scripts/action-install.sh"
+    - name: Restore the build cache
+      id: restore
+      if: inputs.build-cache == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/cockpit-build-cache
+        key: cockpit-build-${{ runner.os }}-${{ runner.arch }}-
+        restore-keys: cockpit-build-${{ runner.os }}-${{ runner.arch }}-
     - name: Run the suite
       id: run
       shell: bash
@@ -63,8 +78,15 @@ runs:
         COCKPIT_DECLARATION_FILE: ${{ inputs.declaration }}
         COCKPIT_ARCHIVE: ${{ inputs.archive }}
         COCKPIT_WIRE: ${{ inputs.wire }}
+        COCKPIT_BUILD_CACHE: ${{ inputs.build-cache }}
       run: |
         "$GITHUB_ACTION_PATH/scripts/action-run.sh"
+    - name: Save the build cache
+      if: always() && inputs.build-cache == 'true' && steps.run.outputs.build-cache-hash != '' && steps.restore.outputs.cache-matched-key != format('cockpit-build-{0}-{1}-{2}', runner.os, runner.arch, steps.run.outputs.build-cache-hash)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/cockpit-build-cache
+        key: cockpit-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.run.outputs.build-cache-hash }}
     - name: Upload the bundle archive
       if: always() && inputs.artifact-name != '' && steps.run.outputs.archive != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
