@@ -3,6 +3,7 @@ package contract
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -199,6 +200,7 @@ func TestSignalReservedAttrsAndClosedValueSetsMatchTheR26Table(t *testing.T) {
 		{reflect.TypeFor[TimeSource](), []any{"host", "container", "runner"}},
 		{reflect.TypeFor[Tone](), []any{"ok", "warn", "bad", "idle", "info"}},
 		{reflect.TypeFor[SpanStatus](), []any{"ok", "error", "incomplete"}},
+		{reflect.TypeFor[SpanKind](), []any{"internal", "server", "client", "producer", "consumer"}},
 	}
 	for _, table := range tables {
 		if got := enumValues(t, table.typ); !reflect.DeepEqual(got, table.want) {
@@ -225,6 +227,7 @@ func TestSignalSchemaRejectsBadReservedAttrValuesSpanStatusesAndAttrValueShapes(
 		signalDoc("event", map[string]any{"body": "{}"}),
 		signalDoc("metric", map[string]any{"name": "orders.rows", "value": 3.5}),
 		signalDoc("span", span),
+		signalDoc("span", map[string]any{"traceId": "t-1", "name": "GET /items", "start": "2026-10-15T00:07:26.138Z", "status": "ok", "kind": "server"}),
 	}
 	valid[2]["id"], valid[2]["rev"] = "s-1", 2
 	for i, doc := range valid {
@@ -240,12 +243,13 @@ func TestSignalSchemaRejectsBadReservedAttrValuesSpanStatusesAndAttrValueShapes(
 		{"tone outside the set", "purple", []any{"attrs", "tone"}},
 		{"object attr value", map[string]any{}, []any{"attrs", "nested"}},
 		{"span status outside the set", "done", []any{"span", "status"}},
+		{"span kind outside the set", "sideways", []any{"span", "kind"}},
 		{"signal kind outside the set", "log", []any{"kind"}},
 		{"time source outside the set", "browser", []any{"tsSource"}},
 		{"unknown header field", 1, []any{"extra"}},
 	}
 	for _, m := range mutations {
-		doc := signalDoc("span", span)
+		doc := signalDoc("span", maps.Clone(span))
 		doc["id"] = "s-1"
 		set(t, doc, m.value, m.path...)
 		if err := schema.Validate(doc); err == nil {

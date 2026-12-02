@@ -2,7 +2,7 @@
 
 This page holds the rules of the wire record: which calls a run records, how the record leaves the sealed environment, what is masked and what is never stored, how a call is tied to a step, and what each run state shows. The code is in `internal/wire` (the record), `internal/runner/wire` (the proxy) and `internal/compose/wire.go` (the harness part). When this page and the code disagree, this page is fixed first and the code follows.
 
-The wire record answers one question: what was each server asked, and what did it answer, during a flow or a step? The runner's own records stop at method, host, path and status ([guide](guide.md#correlation-keys-and-request-records)). The wire record adds service-to-service calls, queries, headers and bodies, so it runs only when a project declares it and a submission asks for it.
+The wire record answers one question: what was each server asked, and what did it answer, during a flow or a step? The runner's own records stop at method, host, path and status ([guide](guide.md#correlation-keys-and-request-records)). The wire record adds service-to-service calls, queries, headers and bodies, so it runs only when a project declares it and a submission asks for it. Who called whom, without what they sent, needs no wire: every run with an exporting service reads it from its spans as [traced calls](calls.md).
 
 ## Turning it on
 
@@ -179,6 +179,8 @@ A state other than `taken` adds one line to `notProven.unread`. The wire record 
 
 ## Tying a call to a step
 
+[Traced calls](calls.md#tying-a-call-to-a-step) use the same link words, except `nested`, with evidence from spans only. Each page keeps its own rules.
+
 Linking runs once, at the take, over the calls in start order with `result.json` of the take's runner (the run's or the exec's) and the service spans the run's signal stream holds at that moment. All call times come from the recorder's clock.
 
 A call's `span` is the span its caller sent the request under. When the caller exports OTLP, that span is in the stream, and its chain of parents says what the caller was doing. The chain is evidence, so it comes before timing. A span id the runner recorded counts as a call of that step, including when the stream has moved a service span under the runner's call.
@@ -202,11 +204,11 @@ A root's name passes the record masker, is cut to 120 characters and is not kept
 
 ## Reading the record
 
-`GET /api/runs/{id}/wire` answers a `WireView`, and `GET /api/runs/{id}/wire/{seq}` a `WireCallView` (`docs/api.md`). The Wire screen is `/runs/{id}/wire` (`docs/screen.md`). The index holds one row per call with its times, its link and the offset of its line, the steps of the take's runner with their status, the declared routes and the public fields, so a list reads no body, a picked call reads one line and a destroyed run needs no other file.
+`GET /api/runs/{id}/wire` answers a `WireView`, and `GET /api/runs/{id}/wire/{seq}` a `WireCallView` (`docs/api.md`). The Wire screen is `/runs/{id}/wire` (`docs/screen.md`), the `Wire` tab of each flow and step under Flows, which appears only on a run submitted with `wire`. The `Calls` tab beside it shows traced calls and does not read this record. The Calls screen draws traced calls with the same sequence, trace and table, and each of the two screens links to the other at the same selection. The index holds one row per call with its times, its link and the offset of its line, the steps of the take's runner with their status, the declared routes and the public fields, so a list reads no body, a picked call reads one line and a destroyed run needs no other file.
 
 | Run | Wire screen |
 | --- | --- |
-| Without `wire` | a `Calls` tab that is not a link and says the run was submitted without wire; the path answers 404 |
+| Without `wire` | no `Wire` tab; the path answers 404 |
 | Queued to testing | says that the record is fixed when the run reaches its report |
 | Reported, kept, stopped or destroyed | the stored takes; destroy keeps `report/` and with it the record |
 | Resumed | the stored takes; the new recorder process records a `suite` take nobody reads, within its limits |

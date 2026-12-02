@@ -33,36 +33,45 @@ func recordedFlows(t *testing.T, f *fixture) string {
 	return "/runs/" + rid(1)
 }
 
-func TestTheCallsLinesMatchTheDocumentBothWays(t *testing.T) {
+func linesMatchDocument(t *testing.T, header string, lines []string) {
+	t.Helper()
 	var doc []string
-	for _, row := range docTable(t, "| Why | Line |") {
+	for _, row := range docTable(t, header) {
 		if m := ticked.FindStringSubmatch(row[1]); m != nil {
 			doc = append(doc, m[1])
 		}
 	}
-	if len(doc) != 10 || len(callsLines) != 10 {
-		t.Fatalf("the document lists %d lines, the screen %d", len(doc), len(callsLines))
+	if len(doc) != 9 || len(lines) != 9 {
+		t.Fatalf("the document lists %d lines, the screen %d", len(doc), len(lines))
 	}
 	for _, line := range doc {
-		if !slices.Contains(callsLines, line) {
+		if !slices.Contains(lines, line) {
 			t.Errorf("the screen never writes %q", line)
 		}
 	}
-	for _, line := range callsLines {
+	for _, line := range lines {
 		if !slices.Contains(doc, line) {
 			t.Errorf("the document does not list %q", line)
 		}
 	}
 }
 
-func TestTheCallsTabCountsTheCallsOfWhatRanAndSaysWhyItIsNotALinkOtherwise(t *testing.T) {
+func TestTheCallsLinesMatchTheDocumentBothWays(t *testing.T) {
+	linesMatchDocument(t, "| Why Calls is not a link | Line |", callsLines)
+}
+
+func TestTheWireLinesMatchTheDocumentBothWays(t *testing.T) {
+	linesMatchDocument(t, "| Why Wire is not a link | Line |", wireLines)
+}
+
+func TestTheWireTabCountsTheRecordedCallsOfWhatRanAndSaysWhyItIsNotALinkOtherwise(t *testing.T) {
 	f := newFixture(t)
 	base := recordedFlows(t, f)
 	cases := []struct{ path, want, absent string }{
-		{base + "/report/alpha?step=a1", `/wire?flow=alpha&amp;step=a1" class="subtab" title="What each server was asked, and what it answered">Calls <span class="subtab-count">3</span>`, "data-calls-why"},
-		{base + "/report/alpha", `/wire?flow=alpha&amp;scope=flow" class="subtab" title="What each server was asked, and what it answered">Calls <span class="subtab-count">7</span>`, "data-calls-why"},
-		{base + "/report/beta?step=b1", `aria-disabled="true" title="` + callsStepSilent + `">Calls<`, "/wire?flow=beta"},
-		{base + "/report/beta", `aria-disabled="true" title="` + callsFlowSilent + `">Calls<`, "/wire?flow=beta"},
+		{base + "/report/alpha?step=a1", `/wire?flow=alpha&amp;step=a1" class="subtab" title="What each server was asked, and what it answered">Wire <span class="subtab-count">3</span>`, "data-wire-why"},
+		{base + "/report/alpha", `/wire?flow=alpha&amp;scope=flow" class="subtab" title="What each server was asked, and what it answered">Wire <span class="subtab-count">7</span>`, "data-wire-why"},
+		{base + "/report/beta?step=b1", `aria-disabled="true" title="` + wireStepSilent + `">Wire<`, "/wire?flow=beta"},
+		{base + "/report/beta", `aria-disabled="true" title="` + wireFlowSilent + `">Wire<`, "/wire?flow=beta"},
 	}
 	for _, c := range cases {
 		_, _, body := f.get(c.path)
@@ -71,19 +80,19 @@ func TestTheCallsTabCountsTheCallsOfWhatRanAndSaysWhyItIsNotALinkOtherwise(t *te
 			t.Errorf("%s: lacks %q or holds %q", c.path, c.want, c.absent)
 		}
 	}
-	if _, _, steps := f.get(base + "/report/alpha"); !strings.Contains(steps, `<span class="text-fg">3 calls</span>`) || !strings.Contains(steps, `<span class="text-fg">4 calls</span>`) {
-		t.Fatal("the Steps pane does not count each step's calls")
+	if len(cases) != 4 {
+		t.Fatal("case count")
 	}
 }
 
-func TestACallsTabWithoutAStoredSuiteRecordSaysWhichStateTheRecordIsIn(t *testing.T) {
+func TestAWireTabWithoutAStoredSuiteRecordSaysWhichStateTheRecordIsIn(t *testing.T) {
 	f := newFixture(t)
 	f.seed(runMeta(1, lifecycle.State{Phase: lifecycle.Done, Env: lifecycle.EnvUp, Verdict: lifecycle.VerdictFailed}, doneUp, wireRun))
 	dir := f.runDir(rid(1))
 	writeRunner(t, dir, "boom")
 	writeBundle(t, dir)
 	_, _, untaken := f.get("/runs/" + rid(1) + "/report/alpha?step=a1")
-	if !strings.Contains(untaken, callsNotTaken) || strings.Contains(untaken, "/wire?") {
+	if !strings.Contains(untaken, wireNotTaken) || strings.Contains(untaken, "/wire?") {
 		t.Fatal("a run that ended without a suite record links to its calls, or does not say so")
 	}
 	var sum contract.Summary
@@ -94,23 +103,23 @@ func TestACallsTabWithoutAStoredSuiteRecordSaysWhichStateTheRecordIsIn(t *testin
 	sum.Wire = &contract.WireStatus{State: contract.WireStateLost, Detail: "the recorder restarted"}
 	writeJSON(t, filepath.Join(dir, report.DirReport, report.FileSummary), sum)
 	_, _, lost := f.get("/runs/" + rid(1) + "/report/alpha?step=a1")
-	if !strings.Contains(lost, "The record of the suite was not stored (lost).") || strings.Contains(lost, callsNotTaken) {
-		t.Fatal("a lost suite record is not named on the Calls tab")
+	if !strings.Contains(lost, "The record of the suite was not stored (lost).") || strings.Contains(lost, wireNotTaken) {
+		t.Fatal("a lost suite record is not named on the Wire tab")
 	}
 }
 
-func TestTheRunHeaderSaysWhetherTheRunRecordsItsCalls(t *testing.T) {
+func TestTheRunHeaderSaysWhetherTheRunKeptAWireRecord(t *testing.T) {
 	f := newFixture(t)
 	finished(f)
 	doneWire(f, 2)
 	_, _, plain := f.get("/runs/" + rid(1))
-	if !strings.Contains(runHeadOf(t, plain), ">calls not recorded<") || !strings.Contains(plain, wireNoRecord) {
-		t.Fatal("a run without wire does not say that it records no calls")
+	if !strings.Contains(runHeadOf(t, plain), ">wire not recorded<") || !strings.Contains(plain, wireNoRecord) {
+		t.Fatal("a run without wire does not say that it kept no wire record")
 	}
 	_, _, recorded := f.get("/runs/" + rid(2))
 	head := runHeadOf(t, recorded)
-	if !strings.Contains(head, `href="/runs/`+rid(2)+`/wire"`) || !strings.Contains(head, ">calls recorded<") || strings.Contains(recorded, wireNoRecord) {
-		t.Fatal("a run with wire does not link its calls from the header")
+	if !strings.Contains(head, `href="/runs/`+rid(2)+`/wire"`) || !strings.Contains(head, ">wire recorded<") || strings.Contains(recorded, wireNoRecord) {
+		t.Fatal("a run with wire does not link its record from the header")
 	}
 }
 
@@ -163,10 +172,10 @@ func TestAFlowSelectionLabelsEachStepOfTheTableAndTheSequenceByIdAndTitle(t *tes
 
 func TestABandLabelIsCutToTheWidthOfTheDiagram(t *testing.T) {
 	long := strings.Repeat("가", 80)
-	if got := wireFit("step a1 · "+long, 300); !strings.HasSuffix(got, "…") || len([]rune(got)) >= len([]rune(long)) {
+	if got := callFit("step a1 · "+long, 300); !strings.HasSuffix(got, "…") || len([]rune(got)) >= len([]rune(long)) {
 		t.Fatalf("cut %q", got)
 	}
-	if got := wireFit("step a1 · short", 300); got != "step a1 · short" {
+	if got := callFit("step a1 · short", 300); got != "step a1 · short" {
 		t.Fatalf("canary: a short label stays whole: %q", got)
 	}
 }

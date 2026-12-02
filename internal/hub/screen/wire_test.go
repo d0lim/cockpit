@@ -55,7 +55,7 @@ func TestTheWireScreenShowsTheListAndThePickedCallOnlyMasked(t *testing.T) {
 
 func TestTheDiagramsAndTheMermaidTextHoldOnlyMaskedPaths(t *testing.T) {
 	f, base := seededWire(t)
-	for _, view := range []string{wireViewSequence, wireViewTrace} {
+	for _, view := range []string{callViewSequence, callViewTrace} {
 		_, _, body := f.get(base + "?flow=alpha&step=a2&view=" + view)
 		region := html.UnescapeString(section(t, body, "wire"))
 		if strings.Contains(region, planted) || !strings.Contains(region, "<svg") {

@@ -63,6 +63,7 @@ func Docs() map[string]string {
 			"that does not match the placeholders. At most 100 values and 64 KiB, counting the bytes of each string and 8 for any other value (PORT_LIMIT). Pass integers above " +
 			"2^53 as strings.",
 		"MetricBody.histogram": "Present exactly when `type` is `histogram`; `value` then equals its `sum`.",
+		"SpanBody.kind":        "The OpenTelemetry span kind, absent when it is not known. The OTLP receiver sets it from each span it receives; traced calls read it only from those spans.",
 		"HistogramBody.bounds": "The ascending upper bounds of the buckets.",
 		"HistogramBody.counts": "The observations per bucket: one entry more than `bounds`, because the last bucket holds everything above the last bound, or both empty.",
 		"SignalPort": "Emits signals into this run's stream under the collector's id. Every string is masked before it is stored. " +

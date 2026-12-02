@@ -98,6 +98,14 @@ var views = []view{
 		body: signalsPage,
 	},
 	{
+		pattern: "/runs/{id}/calls", title: "Calls", tab: TabFlows, run: true, served: true,
+		own: []region{
+			{id: "calls", kinds: []sse.Kind{sse.KindRuns}, signals: true, render: callsRegion},
+			{id: tracedPanelID, kinds: []sse.Kind{sse.KindRuns}, signals: true, render: tracedCallPanel},
+		},
+		body: callsPage,
+	},
+	{
 		pattern: "/runs/{id}/wire", title: "Wire", tab: TabFlows, run: true, served: true, check: wireRecorded,
 		own:  []region{{id: "wire", kinds: []sse.Kind{sse.KindRuns}, render: wireRegion}},
 		body: wirePage,

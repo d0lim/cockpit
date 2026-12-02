@@ -42,7 +42,10 @@ declare module "cockpit:collect" {
 		end?: string;
 		status: SpanStatus;
 		links?: SpanLink[];
+		/** The OpenTelemetry span kind, absent when it is not known. The OTLP receiver sets it from each span it receives; traced calls read it only from those spans. */
+		kind?: SpanKind;
 	}
+	export type SpanKind = "internal" | "server" | "client" | "producer" | "consumer";
 	export interface SpanLink {
 		traceId: string;
 		spanId: string;

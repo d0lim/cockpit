@@ -40,6 +40,10 @@ type input struct {
 	Links    []contract.SpanLink `json:"links"`
 }
 
+type spanFields struct {
+	Kind contract.SpanKind `json:"kind"`
+}
+
 type metricFields struct {
 	Unit      string                  `json:"unit"`
 	Type      contract.MetricType     `json:"type"`
@@ -82,8 +86,12 @@ func (p *Port) Call(_ context.Context, method string, args []json.RawMessage) (a
 		if in.TraceID == "" || in.Name == "" || in.Start == "" {
 			return nil, ports.BadArgs(mask, "span needs a traceId, a name and a start")
 		}
+		var sf spanFields
+		if json.Unmarshal(args[0], &sf) != nil {
+			return nil, ports.BadArgs(mask, "span kind is not a string")
+		}
 		sig.Kind = contract.SignalKindSpan
-		sig.Span = &contract.SpanBody{TraceID: in.TraceID, ParentID: in.ParentID, Name: in.Name, Start: in.Start, End: in.End, Status: in.Status, Links: in.Links}
+		sig.Span = &contract.SpanBody{TraceID: in.TraceID, ParentID: in.ParentID, Name: in.Name, Start: in.Start, End: in.End, Status: in.Status, Links: in.Links, Kind: sf.Kind}
 	default:
 		return nil, ports.UnknownMethod(mask, ports.PortSignal, method)
 	}

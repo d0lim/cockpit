@@ -1,0 +1,82 @@
+package screen
+
+templ callCalls(st *state, l callList) {
+	@callViewBar(st, l)
+	if st.callViewName() == callViewCalls {
+		@callListRows(st, l)
+	} else if len(l.heads) > 0 {
+		@callDiagram(st.callScene(l))
+		@callLegend(l.nested)
+	}
+	if l.total > l.limit {
+		<nav class="flex items-center gap-3 text-sm" aria-label="Pages">
+			if l.offset > 0 {
+				<a class="link" href={ templ.SafeURL(st.callOffsetHref(l.offset - l.limit)) }>Earlier calls</a>
+			}
+			if l.offset+l.limit < l.total {
+				<a class="link" href={ templ.SafeURL(st.callOffsetHref(l.offset + l.limit)) }>Later calls</a>
+			}
+		</nav>
+	}
+}
+
+templ callListRows(st *state, l callList) {
+	if linked, timed := callRows(l.heads); true {
+		if len(linked) > 0 {
+			@callTable(st, callBands(l, linked))
+		}
+		if len(timed) > 0 {
+			<div class="space-y-2 opacity-70">
+				<h4 class="text-xs font-semibold text-muted">{ callTimedHeading(l) }</h4>
+				@callTable(st, callBands(l, timed))
+			</div>
+		}
+	}
+}
+
+templ callTable(st *state, rows []callRow) {
+	<div class="card overflow-x-auto p-0">
+		<table class="grid-table">
+			<thead>
+				<tr><th>Time</th><th>Call</th><th>Result</th><th>Took</th></tr>
+			</thead>
+			<tbody>
+				for _, r := range rows {
+					if r.band != "" {
+						<tr class="row-band" data-band>
+							<td colspan="4">{ r.band }</td>
+						</tr>
+					}
+					<tr class={ templ.KV("row-on", st.query.Get("call") == itoa64(r.head.Seq)) } data-seq={ itoa64(r.head.Seq) } data-link={ string(r.head.Link) } data-depth={ itoa(r.head.Depth) } if st.query.Get("call") == itoa64(r.head.Seq) { data-scroll-here={ callScrollKey(r.head.Seq) } }>
+						<td class="font-mono text-xs whitespace-nowrap text-muted">{ r.offset }</td>
+						<td class="w-full font-mono text-xs">
+							<div class={ callIndent(r.head.Depth) }>
+								<a class="link break-all" href={ templ.SafeURL(st.callPickHref(r.head.Seq)) } hx-swap={ keepPlace }>{ r.head.Method } { r.head.pathText() }</a>
+								if r.head.Link == "time" || r.head.Link == "background" {
+									<span class="ml-1 font-sans">
+										@badge(ToneIdle, string(r.head.Link))
+									</span>
+								}
+								<div class="mt-0.5 text-[11px] text-muted">
+									if r.head.Depth > 0 {
+										<span>↳ </span>
+									}
+									{ r.head.Caller } → { r.head.Target }
+								</div>
+							</div>
+						</td>
+						<td class="whitespace-nowrap">
+							if tone, text := callResult(r.head); true {
+								@badge(tone, text)
+							}
+							if r.head.Note != "" {
+								<span class="ml-1 text-xs text-muted">{ r.head.Note }</span>
+							}
+						</td>
+						<td class="text-xs whitespace-nowrap text-muted">{ callDuration(r.head) }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}

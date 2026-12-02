@@ -19,6 +19,7 @@ import {
 	type SignalInput,
 	type SignalPort,
 	type SpanBody,
+	type SpanKind,
 	type SpanLink,
 	type SpanStatus,
 	type SqlOptions,
@@ -35,6 +36,7 @@ const keys: ReservedAttrKey[] = ["table", "status", "label", "tone"];
 const tones: Tone[] = ["ok", "warn", "bad", "idle", "info"];
 const sources: TimeSource[] = ["host", "container", "runner"];
 const statuses: SpanStatus[] = ["ok", "error", "incomplete"];
+const spanKinds: SpanKind[] = ["internal", "server", "client", "producer", "consumer"];
 const metricTypes: MetricType[] = ["gauge", "sum", "histogram", "summary"];
 const reserved: ReservedAttrs = { table: "orders", status: "open", label: "Orders", tone: "ok" };
 const attrs: Attrs = { ...reserved, extra: values[0] ?? "text", count: 2, flag: false };
@@ -89,7 +91,7 @@ function useSignal(signal: SignalPort, n: number): void {
 	const metric: MetricBody = { name: "rows", value: n };
 	const event: EventBody = { body: "seen" };
 	const link: SpanLink = { traceId: "t-0", spanId: "s-0" };
-	const span: SpanBody = { traceId: "t-1", parentId: "s-0", name: "order", start: "2026-10-15T00:00:00.000Z", end: "2026-10-15T00:00:01.000Z", status: statuses[0] ?? "ok", links: [link] };
+	const span: SpanBody = { traceId: "t-1", parentId: "s-0", name: "order", start: "2026-10-15T00:00:00.000Z", end: "2026-10-15T00:00:01.000Z", status: statuses[0] ?? "ok", links: [link], kind: spanKinds[2] ?? "client" };
 	const emitted: void = signal.metric({ ...input, ...metric });
 	signal.metric(metric);
 	const histogram: HistogramBody = { count: 3, sum: 0.6, bounds: [0.1, 0.5], counts: [1, 1, 1] };
@@ -101,6 +103,7 @@ function useSignal(signal: SignalPort, n: number): void {
 	signal.event({});
 	signal.span({ ...input, ...span });
 	signal.span({ traceId: "t-2", name: "bare", start: "2026-10-15T00:00:00.000Z", status: "incomplete" });
+	signal.span({ traceId: "t-3", name: "served", start: "2026-10-15T00:00:00.000Z", status: "ok", kind: "server" });
 	console.log(emitted, keys, tones, sources);
 }
 

@@ -189,7 +189,7 @@ func TestTheCallTreeOfAnExecTakeListsThatTakesFlowsWithItsOwnOutcomes(t *testing
 	base := "/runs/" + rid(1) + "/wire"
 	_, _, whole := f.get(base + "?flow=beta&step=b1")
 	first := section(t, whole, "wire")
-	for _, want := range []string{"flow=alpha&amp;scope=flow", ">basic<", ">late<", `aria-current="page">Calls <span class="subtab-count">0</span>`, `All <span class="tabular-nums">3<`, `Failed <span class="tabular-nums">1<`} {
+	for _, want := range []string{"flow=alpha&amp;scope=flow", ">basic<", ">late<", `aria-current="page">Wire <span class="subtab-count">0</span>`, `All <span class="tabular-nums">3<`, `Failed <span class="tabular-nums">1<`} {
 		if !strings.Contains(first, want) {
 			t.Errorf("canary: the suite take lacks %q", want)
 		}
@@ -200,6 +200,9 @@ func TestTheCallTreeOfAnExecTakeListsThatTakesFlowsWithItsOwnOutcomes(t *testing
 		if !strings.Contains(region, want) {
 			t.Errorf("the exec take lacks %q", want)
 		}
+	}
+	if !strings.Contains(region, `/calls?scope=outside" data-twin>Open in Calls<`) || !strings.Contains(first, `/calls?flow=beta&amp;step=b1" data-twin>Open in Calls<`) {
+		t.Fatal("the exec take should link to the calls outside any step, and the suite take to its own step")
 	}
 	if strings.Contains(region, "flow=alpha") || strings.Contains(region, ">basic<") || strings.Contains(region, ">Source<") {
 		t.Fatalf("the exec take offers a flow it did not run, or the panes of the suite's run: %s", region)
@@ -226,10 +229,10 @@ func TestCallsAreOfferedOnlyForAFlowOrAStepThatRan(t *testing.T) {
 	f := newFixture(t)
 	base := liveFlows(t, f)
 	f.seed(runMeta(1, lifecycle.State{Phase: lifecycle.Testing, Env: lifecycle.EnvUp}, doneUp, wireRun))
-	if _, _, ran := f.get(base + "/beta?step=b1"); !strings.Contains(ran, callsPending) || strings.Contains(ran, "/wire?") {
+	if _, _, ran := f.get(base + "/beta?step=b1"); !strings.Contains(ran, wirePending) || !strings.Contains(ran, callsPending) || strings.Contains(ran, "/wire?") || strings.Contains(ran, "/calls?flow=beta") {
 		t.Fatal("a step of a run still testing links to calls its record does not hold yet, or does not say why")
 	}
-	if _, _, skipped := f.get(base + "/beta?step=b2"); !strings.Contains(skipped, callsStepIdle) || strings.Contains(skipped, "/wire?") || !strings.Contains(skipped, ">Source<") {
+	if _, _, skipped := f.get(base + "/beta?step=b2"); !strings.Contains(skipped, callsStepIdle) || strings.Contains(skipped, "/wire?") || strings.Contains(skipped, "/calls?flow=beta") || !strings.Contains(skipped, ">Source<") {
 		t.Fatal("a skipped step links to calls it cannot have, does not say why, or lost its Source pane")
 	}
 }

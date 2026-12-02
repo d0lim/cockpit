@@ -11,7 +11,6 @@ import (
 	"github.com/d0lim/cockpit/internal/contract"
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
 	"github.com/d0lim/cockpit/internal/hub/scheduler"
-	"github.com/d0lim/cockpit/internal/mask"
 	"github.com/d0lim/cockpit/internal/report"
 	"github.com/d0lim/cockpit/internal/wire"
 )
@@ -117,19 +116,7 @@ type wireRun struct {
 	mask  *wireMask
 }
 
-type wireMask struct {
-	m    *mask.Masker
-	seen map[string]string
-}
-
-func (w *wireMask) text(s string) string {
-	if out, ok := w.seen[s]; ok {
-		return out
-	}
-	out := w.m.Mask(s)
-	w.seen[s] = out
-	return out
-}
+type wireMask struct{ textMask }
 
 func (w *wireMask) problem(err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
@@ -149,7 +136,7 @@ func (r *Reader) wireRun(id string) (wireRun, error) {
 	if r.a.d.Mask == nil {
 		return wireRun{}, &Problem{Status: http.StatusConflict, Code: CodeNotAvailable, Message: "no run masker: the wire record is not served"}
 	}
-	return wireRun{view: v, dir: dir, store: wire.OpenStore(dir), mask: &wireMask{m: r.a.d.Mask(v.ID), seen: map[string]string{}}}, nil
+	return wireRun{view: v, dir: dir, store: wire.OpenStore(dir), mask: &wireMask{newTextMask(r.a.d.Mask(v.ID))}}, nil
 }
 
 func (r *Reader) WireStanding(id string) (WireStanding, error) {

@@ -145,6 +145,11 @@ func validate(sig contract.Signal) error {
 		default:
 			return fmt.Errorf("unknown span status %q", sig.Span.Status)
 		}
+		switch sig.Span.Kind {
+		case "", contract.SpanKindInternal, contract.SpanKindServer, contract.SpanKindClient, contract.SpanKindProducer, contract.SpanKindConsumer:
+		default:
+			return fmt.Errorf("unknown span kind %q", sig.Span.Kind)
+		}
 	}
 	return nil
 }

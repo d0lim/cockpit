@@ -1,0 +1,84 @@
+package screen
+
+import "github.com/d0lim/cockpit/internal/hub/api"
+
+templ callsPage(st *state) {
+	@runHead(st)
+	@callsRegion(st)
+	@tracedCallPanel(st)
+}
+
+templ callsRegion(st *state) {
+	<section id="calls" class="explorer">
+		if v, err := st.tracedView(); err != nil {
+			@flowTreeNav(st.stepTree(treePick{}), treePick{})
+			<div class="detail">
+				if st.tracedNotHeld(err) {
+					<p class="notice tone-warn">No call is listed here: { err.Error() }.</p>
+					<p class="text-sm"><a class="link" href={ templ.SafeURL(st.path) }>Back to the first step</a></p>
+				} else {
+					<p class="notice tone-bad" data-calls-unread>{ tracedUnreadLine(err) }</p>
+				}
+			</div>
+		} else if pick := st.tracedPick(v); true {
+			@flowTreeNav(st.tracedTree(v, pick), pick)
+			<div class="detail">
+				@tracedPickHead(st, v)
+				for _, n := range tracedNotes(v, isPending(*st.run)) {
+					<p class={ "notice", "tone-" + string(n.tone) } data-calls-note>{ n.text }</p>
+				}
+				if st.run.Wire {
+					<p class="text-sm">
+						<a class="link" href={ templ.SafeURL(st.tracedTwin(v)) } data-twin>Open in Wire</a>
+						<span class="text-xs text-muted">the record of the same calls, with their bodies</span>
+					</p>
+				}
+				@tracedTargets(st, v)
+				@callCalls(st, tracedList(v))
+			</div>
+		}
+	</section>
+}
+
+templ tracedPickHead(st *state, v api.CallsView) {
+	if isPending(*st.run) {
+		@callsHeading(tracedUntied, tracedUntiedOf)
+	} else if f := findFlow(st.treeFlows(), v.Flow); f != nil && (v.Scope == api.WireScopeStep || v.Scope == api.WireScopeFlow) {
+		@pickHead(st, *f, pickedStep(*f, v.Step), "")
+		@paneTabs(st, v.Flow, v.Step, paneCalls, paneTabSet{calls: tracedTab(v, v.Flow, v.Step), wire: st.wireTab(*f, pickedStep(*f, v.Step))})
+		if v.Scope == api.WireScopeFlow {
+			<p class="text-xs text-muted">{ wireFlowHint }</p>
+		}
+	} else if v.Scope == api.WireScopeOutside {
+		@callsHeading("Outside any step", "Calls that started while no step was running.")
+	} else if v.Scope == "" {
+		@callsHeading("No calls", "No call was traced in this run.")
+	} else {
+		@callsHeading(v.Flow+" › "+v.Step, "")
+	}
+}
+
+templ callsHeading(title, sub string) {
+	<div class="space-y-1">
+		<h2 class="detail-title font-mono">{ title }</h2>
+		if sub != "" {
+			<p class="text-sm text-muted">{ sub }</p>
+		}
+	</div>
+}
+
+templ tracedTargets(st *state, v api.CallsView) {
+	if len(v.Targets) > 0 {
+		<nav class="strip" aria-label="Targets">
+			<span class="mr-1 text-xs text-muted">To</span>
+			<a href={ templ.SafeURL(st.callTargetHref("")) } class={ "pill", templ.KV("pill-on", st.query.Get("target") == "") } hx-swap={ keepPlace }>All targets</a>
+			for _, t := range v.Targets {
+				if t.Name == "" {
+					<span class="pill" aria-disabled="true" title={ tracedTargetTitle(t) } data-untraced>{ tracedTargetLabel(t) }</span>
+				} else {
+					<a href={ templ.SafeURL(st.callTargetHref(t.Name)) } class={ "pill", templ.KV("pill-on", st.query.Get("target") == t.Name) } hx-swap={ keepPlace } title={ tracedTargetTitle(t) } if t.Untraced { data-untraced }>{ tracedTargetLabel(t) }</a>
+				}
+			}
+		</nav>
+	}
+}

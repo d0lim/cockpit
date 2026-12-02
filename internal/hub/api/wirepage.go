@@ -39,10 +39,19 @@ func (r *Reader) Wire(id string, q WireQuery) (WireView, error) {
 	status := rec.index.Status
 	view.Record, view.Outside = &status, len(rec.outside)
 	view.Steps, view.Routes = wireSteps(rec, run.mask), wireRoutes(rec, run.mask)
-	rows, err := pickWireRows(&view, rec, q)
+	steps := make([]rowStep, len(view.Steps))
+	for i, s := range view.Steps {
+		steps[i] = rowStep{flow: s.Flow, step: s.Step, failed: s.Status == contract.StepStatusFailed, rows: rec.steps[i].heads}
+	}
+	heads := rec.index.Heads
+	pick, err := pickRows(selection{flow: q.Flow, step: q.Step, scope: q.Scope}, steps, rec.outside, func(a, b int) int {
+		return cmp.Or(heads[a].Started.Compare(heads[b].Started), cmp.Compare(heads[a].Seq, heads[b].Seq))
+	}, "take")
 	if err != nil {
 		return WireView{}, err
 	}
+	view.Scope, view.Flow, view.Step = pick.scope, pick.flow, pick.step
+	rows := pick.rows
 	if rows, err = filterWireTarget(rec, rows, view.Routes, q.Target); err != nil {
 		return WireView{}, err
 	}
@@ -72,68 +81,6 @@ func wireRoutes(rec *wireRecord, m *wireMask) []WireRouteCalls {
 		out[i] = WireRouteCalls{Name: m.text(string(route.Name)), Service: m.text(route.Service), Port: route.Port, Calls: rec.routes[i]}
 	}
 	return out
-}
-
-func pickWireRows(view *WireView, rec *wireRecord, q WireQuery) ([]int, error) {
-	switch {
-	case q.Scope != "" && q.Scope != WireScopeOutside && q.Scope != WireScopeFlow:
-		return nil, badRequest("scope is outside, flow or empty")
-	case q.Scope == WireScopeOutside && (q.Flow != "" || q.Step != ""):
-		return nil, badRequest("scope=outside takes no flow or step")
-	case q.Scope == WireScopeFlow && (q.Flow == "" || q.Step != ""):
-		return nil, badRequest("scope=flow takes a flow and no step")
-	case q.Scope == WireScopeFlow:
-		return pickWireFlow(view, rec, q.Flow)
-	case (q.Flow == "") != (q.Step == ""):
-		return nil, badRequest("flow and step come together")
-	case q.Scope == WireScopeOutside:
-		view.Scope = WireScopeOutside
-		return rec.outside, nil
-	}
-	at := -1
-	if q.Flow != "" {
-		at = slices.IndexFunc(view.Steps, func(s WireStep) bool { return s.Flow == q.Flow && s.Step == q.Step })
-		if at < 0 {
-			return nil, notFound("this take has no such step")
-		}
-	} else {
-		at = defaultWireStep(view.Steps)
-	}
-	if at < 0 {
-		if len(rec.outside) > 0 {
-			view.Scope = WireScopeOutside
-		}
-		return rec.outside, nil
-	}
-	view.Scope, view.Flow, view.Step = WireScopeStep, view.Steps[at].Flow, view.Steps[at].Step
-	return rec.steps[at].heads, nil
-}
-
-func pickWireFlow(view *WireView, rec *wireRecord, flow string) ([]int, error) {
-	var rows []int
-	found := false
-	for i, s := range view.Steps {
-		if s.Flow == flow {
-			found = true
-			rows = append(rows, rec.steps[i].heads...)
-		}
-	}
-	if !found {
-		return nil, notFound("this take has no such flow")
-	}
-	heads := rec.index.Heads
-	slices.SortStableFunc(rows, func(a, b int) int {
-		return cmp.Or(heads[a].Started.Compare(heads[b].Started), cmp.Compare(heads[a].Seq, heads[b].Seq))
-	})
-	view.Scope, view.Flow = WireScopeFlow, flow
-	return rows, nil
-}
-
-func defaultWireStep(steps []WireStep) int {
-	if at := slices.IndexFunc(steps, func(s WireStep) bool { return s.Status == contract.StepStatusFailed }); at >= 0 {
-		return at
-	}
-	return slices.IndexFunc(steps, func(s WireStep) bool { return s.Calls() > 0 })
 }
 
 func filterWireTarget(rec *wireRecord, rows []int, routes []WireRouteCalls, target string) ([]int, error) {

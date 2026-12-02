@@ -60,6 +60,7 @@ func Enums() []Enum {
 		enum(TimeSourceHost, TimeSourceContainer, TimeSourceRunner),
 		enum(ToneOK, ToneWarn, ToneBad, ToneIdle, ToneInfo),
 		enum(SpanStatusOK, SpanStatusError, SpanStatusIncomplete),
+		enum(SpanKindInternal, SpanKindServer, SpanKindClient, SpanKindProducer, SpanKindConsumer),
 		enum(MetricTypeGauge, MetricTypeSum, MetricTypeHistogram, MetricTypeSummary),
 		enum(WireStateTaken, WireStateLost, WireStateWithheld, WireStateFailed),
 		enum(ArchiveFormat1),

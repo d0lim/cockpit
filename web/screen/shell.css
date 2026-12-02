@@ -99,6 +99,9 @@
 	.subtab-why {
 		@apply ml-auto min-w-0 truncate self-center pl-3 text-xs text-muted;
 	}
+	.subtab-why + .subtab-why {
+		@apply ml-0;
+	}
 	.calls-mark {
 		@apply rounded-full border border-line px-2 py-px;
 	}
