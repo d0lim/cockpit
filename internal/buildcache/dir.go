@@ -38,5 +38,5 @@ func (d Dir) Refs(service string) (from, to string, ok bool) {
 	if !d.Set() || !serviceName.MatchString(service) {
 		return "", "", false
 	}
-	return "type=local,src=" + filepath.Join(d.path, service), "type=local,dest=" + filepath.Join(d.path, service+nextSuffix) + ",mode=max", true
+	return "type=local,src=" + filepath.Join(d.path, service), "type=local,dest=" + filepath.Join(d.path, service+nextSuffix) + ",mode=min", true
 }

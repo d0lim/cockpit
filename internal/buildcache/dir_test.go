@@ -52,7 +52,7 @@ func TestOnlyAPlainServiceNameGetsReferencesAndOnlyWhenTheCacheIsSet(t *testing.
 		t.Fatal(err)
 	}
 	from, to, ok := d.Refs("api_v2-x")
-	if !ok || from != "type=local,src=/var/cache/cockpit/api_v2-x" || to != "type=local,dest=/var/cache/cockpit/api_v2-x.next,mode=max" {
+	if !ok || from != "type=local,src=/var/cache/cockpit/api_v2-x" || to != "type=local,dest=/var/cache/cockpit/api_v2-x.next,mode=min" {
 		t.Fatalf("canary: api_v2-x gets %q %q %v", from, to, ok)
 	}
 	none := 0
