@@ -56,17 +56,17 @@ func byName(results []Result, name string) Result {
 
 func TestSealedProbesFailingAndControlsSucceedingPassAndAnyLeakFailsTheSeal(t *testing.T) {
 	c := &fakeCanary{}
-	good := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(1, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 0, 1), c, 22099)
+	good := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(1, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 0, 1), c, 22099, true)
 	if len(good) != 8 || Verdict(good) != "passed" {
 		t.Fatalf("clean probes: %d results, verdict %s: %+v", len(good), Verdict(good), good)
 	}
 	c = &fakeCanary{}
-	leak := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(0, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 0, 1), c, 22099)
+	leak := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(0, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 0, 1), c, 22099, true)
 	if r := byName(leak, "probe.tcp"); r.OK || r.Inconclusive || Verdict(leak) != "failed" {
 		t.Fatalf("tcp leak: %+v verdict %s", r, Verdict(leak))
 	}
 	c = &fakeCanary{}
-	knock := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(1, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 1, 1), c, 22099)
+	knock := Probes(context.Background(), fakeProbes(c, ProbeRun{Lines: lines(1, 1, 1, 1)}, ProbeRun{Lines: lines(0, 0, 0, 0)}, 1, 1), c, 22099, true)
 	if r := byName(knock, "probe.host"); r.OK || r.Inconclusive || Verdict(knock) != "failed" {
 		t.Fatalf("canary knock: %+v", r)
 	}
@@ -92,7 +92,7 @@ func TestMissingResultLinesOrAFailedControlMakeTheSealInconclusive(t *testing.T)
 	}
 	for name, build := range cases {
 		c := &fakeCanary{}
-		results := Probes(context.Background(), build(c), c, 22099)
+		results := Probes(context.Background(), build(c), c, 22099, true)
 		if Verdict(results) != "error" {
 			t.Errorf("%s: verdict %s", name, Verdict(results))
 		}

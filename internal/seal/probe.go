@@ -25,7 +25,9 @@ var attempts = []attempt{
 	{"udp", "external UDP 1.1.1.1:53"},
 }
 
-const hostAttempt = "host"
+const CanaryAttempt = "host"
+
+const hostAttempt = CanaryAttempt
 
 var probeLine = regexp.MustCompile(`^probe=(\d+) rc=(\d+)$`)
 
@@ -108,7 +110,7 @@ func (c *Canary) Close() error {
 	return err
 }
 
-func Probes(ctx context.Context, run RunProbe, canary interface{ Accepted() int }, canaryPort int) []Result {
+func Probes(ctx context.Context, run RunProbe, canary interface{ Accepted() int }, canaryPort int, strict bool) []Result {
 	sealed, sealedErr := run(ctx, compose.RoleProbe)
 	duringSealed := canary.Accepted()
 	control, controlErr := run(ctx, compose.RoleProbeControl)
@@ -118,7 +120,7 @@ func Probes(ctx context.Context, run RunProbe, canary interface{ Accepted() int 
 		out = append(out, judgeSealed(a, codesOf(sealed, i+1), sealed.Code, sealedErr, canaryPort, duringSealed))
 	}
 	for i, a := range attempts {
-		out = append(out, judgeControl(a, codesOf(control, i+1), control.Code, controlErr, canaryPort, duringControl))
+		out = append(out, judgeControl(a, codesOf(control, i+1), control.Code, controlErr, canaryPort, duringControl, strict))
 	}
 	return out
 }
@@ -176,7 +178,7 @@ func judgeSealed(a attempt, codes []int, code int, err error, port, knocks int) 
 	return r
 }
 
-func judgeControl(a attempt, codes []int, code int, err error, port, knocks int) Result {
+func judgeControl(a attempt, codes []int, code int, err error, port, knocks int, strict bool) Result {
 	host := a.key == hostAttempt
 	r := Result{Name: "control." + a.key, Command: probeCommand(a, port), Expected: "succeeds (rc=0)"}
 	if host {
@@ -190,6 +192,10 @@ func judgeControl(a attempt, codes []int, code int, err error, port, knocks int)
 		why = "rc=" + joinCodes(codes)
 	case host && knocks != 1:
 		why = fmt.Sprintf("the canary accepted %d connections", knocks)
+	}
+	if !strict && !host && len(codes) > 0 && !containsZero(codes) {
+		r.Skipped, r.Detail = true, "skipped: did not reach outside ("+why+")"
+		return r
 	}
 	if why != "" {
 		r.Inconclusive, r.Detail = true, "no control: "+why
@@ -218,4 +224,18 @@ func allZero(codes []int) bool {
 		}
 	}
 	return true
+}
+
+func SkippedControls(results []Result) []string {
+	var out []string
+	for _, r := range results {
+		if strings.HasPrefix(r.Name, "control.") && r.Skipped {
+			out = append(out, r.Name)
+		}
+	}
+	return out
+}
+
+func SkipNote(skipped []string) string {
+	return strings.Join(skipped, ", ") + " did not reach outside and is skipped, so its sealed failure is not proven"
 }

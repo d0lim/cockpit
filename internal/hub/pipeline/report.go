@@ -27,19 +27,35 @@ const (
 	stageWire   = "wire record"
 )
 
-func sealOf(runDir string) (contract.SealVerdict, contract.NetworkLevel) {
+type sealRead struct {
+	verdict contract.SealVerdict
+	network contract.NetworkLevel
+	skipped []string
+}
+
+func sealOf(runDir string) sealRead {
 	data, err := os.ReadFile(filepath.Join(runDir, seal.FileName))
 	if err != nil {
-		return contract.SealError, ""
+		return sealRead{verdict: contract.SealError}
 	}
 	var doc struct {
 		Verdict contract.SealVerdict  `json:"verdict"`
 		Network contract.NetworkLevel `json:"network"`
+		Probes  []struct {
+			Name    string `json:"name"`
+			Skipped bool   `json:"skipped"`
+		} `json:"probes"`
 	}
 	if json.Unmarshal(data, &doc) != nil || doc.Verdict == "" {
-		return contract.SealError, ""
+		return sealRead{verdict: contract.SealError}
 	}
-	return doc.Verdict, doc.Network
+	out := sealRead{verdict: doc.Verdict, network: doc.Network}
+	for _, p := range doc.Probes {
+		if p.Skipped {
+			out.skipped = append(out.skipped, p.Name)
+		}
+	}
+	return out
 }
 
 func runnerOutcome(r *compose.RunnerResult, m *mask.Masker) *contract.RunnerOutcome {
@@ -102,8 +118,8 @@ func ReportBundle(in RunReport) (report.Bundle, string) {
 	if notice != "" && meta.Verdict == lifecycle.VerdictNone {
 		meta.Verdict, meta.Notice = lifecycle.VerdictError, notice
 	}
-	sealVerdict, network := sealOf(in.RunDir)
-	inputs := report.Inputs{Manifest: collected.Manifest, Result: collected.Result, Boot: in.Boot, Seal: sealVerdict, Network: network}
+	read := sealOf(in.RunDir)
+	inputs := report.Inputs{Manifest: collected.Manifest, Result: collected.Result, Boot: in.Boot, Seal: read.verdict, Network: read.network, SkippedControls: read.skipped}
 	if in.Runner != nil {
 		inputs.RunnerCode, inputs.OOMKilled = in.Runner.Code, in.Runner.OOMKilled
 	}

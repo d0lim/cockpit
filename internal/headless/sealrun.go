@@ -58,8 +58,13 @@ func (r *run) sealProbes(ctx context.Context) (string, error) {
 	}
 	results := r.env.Probes
 	verdict := seal.Verdict(append(slices.Clone(r.env.Static), results...))
-	detail := fmt.Sprintf("%s: probe %d/4 blocked, control %d/4 reached, canary accepted %d; %s written",
-		verdict, count(results, "probe."), count(results, "control."), accepted, seal.FileName)
+	skippedNote := ""
+	if skipped := seal.SkippedControls(results); len(skipped) > 0 {
+		skippedNote = "; " + seal.SkipNote(skipped)
+		r.logger.Warn("a seal control did not reach outside and was skipped", "run", r.meta.ID, "controls", skipped)
+	}
+	detail := fmt.Sprintf("%s: probe %d/4 blocked, control %d/4 reached, canary accepted %d; %s written%s",
+		verdict, count(results, "probe."), count(results, "control."), accepted, seal.FileName, skippedNote)
 	return detail, err
 }
 
@@ -76,7 +81,7 @@ func count(results []seal.Result, prefix string) int {
 func failures(results []seal.Result) string {
 	var out []string
 	for _, x := range results {
-		if !x.OK {
+		if !x.OK && !x.Skipped {
 			out = append(out, x.Name+": "+x.Detail)
 		}
 	}
@@ -84,13 +89,24 @@ func failures(results []seal.Result) string {
 }
 
 func Bites(results []seal.Result) bool {
-	red := 0
-	for _, x := range results {
-		if strings.HasPrefix(x.Name, "probe.") && !x.OK && !x.Inconclusive {
-			red++
+	excusable := map[string]bool{}
+	for _, name := range seal.SkippedControls(results) {
+		if key := strings.TrimPrefix(name, "control."); key != seal.CanaryAttempt {
+			excusable[key] = true
 		}
 	}
-	return red == 4
+	red, excused := 0, 0
+	for _, x := range results {
+		key, ok := strings.CutPrefix(x.Name, "probe.")
+		switch {
+		case !ok:
+		case !x.OK && !x.Inconclusive:
+			red++
+		case x.OK && excusable[key]:
+			excused++
+		}
+	}
+	return red > 0 && red+excused == 4
 }
 
 func (r *run) unsealCheck(ctx context.Context) (string, error) {
@@ -109,7 +125,7 @@ func (r *run) unsealCheck(ctx context.Context) (string, error) {
 	unsealed.Name = r.meta.ID + "-unsealed"
 	unsealed.Args = append(slices.Clone(r.env.Project.Args), "-f", r.env.Layout.Root+"/"+unsealFile)
 	unsealed.Args[slices.Index(unsealed.Args, "-p")+1] = unsealed.Name
-	results, accepted, err := hubstages.Probe(ctx, unsealed, r.base, r.env.ListenCanary)
+	results, accepted, err := hubstages.Probe(ctx, unsealed, r.base, r.env.ListenCanary, r.env.Strict)
 	downErr := unsealed.Down(context.WithoutCancel(ctx))
 	if err != nil {
 		return "", err

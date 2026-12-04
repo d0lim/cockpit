@@ -3,7 +3,6 @@ package fakedocker
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -48,6 +47,7 @@ type Fake struct {
 	Unhealthy       bool
 	ImagePresent    func(ref string) bool
 	ProbeLeak       bool
+	OfflineHost     bool
 	AppExited       bool
 	SeedExit        int
 	RunnerCode      int
@@ -156,17 +156,9 @@ func (f *Fake) run(ctx context.Context, cmd compose.Command) (compose.Result, er
 	case "compose config":
 		return f.config(cmd.Args)
 	case "compose run " + compose.RoleProbe:
-		rc := 1
-		if f.ProbeLeak {
-			rc = 0
-		}
-		return out(probeLines(rc)), nil
+		return f.probe(cmd.Args, false), nil
 	case "compose run " + compose.RoleProbeControl:
-		if conn, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.FormatInt(f.canaryPort.Load(), 10))); err == nil {
-			conn.Close()
-			time.Sleep(20 * time.Millisecond)
-		}
-		return out(probeLines(0)), nil
+		return f.probe(cmd.Args, true), nil
 	case "compose ps":
 		return out(f.ps()), nil
 	case "compose run " + compose.RoleRunner:

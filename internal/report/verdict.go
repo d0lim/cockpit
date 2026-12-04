@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/d0lim/cockpit/internal/contract"
 )
@@ -33,13 +34,14 @@ type ResultRead struct {
 }
 
 type Inputs struct {
-	Manifest   ManifestRead
-	Result     ResultRead
-	Boot       *contract.BootVerdict
-	Seal       contract.SealVerdict
-	Network    contract.NetworkLevel
-	RunnerCode *int
-	OOMKilled  bool
+	Manifest        ManifestRead
+	Result          ResultRead
+	Boot            *contract.BootVerdict
+	Seal            contract.SealVerdict
+	Network         contract.NetworkLevel
+	SkippedControls []string
+	RunnerCode      *int
+	OOMKilled       bool
 }
 
 type Judgement struct {
@@ -124,10 +126,18 @@ func StopPoint(res ResultRead) *contract.SummaryStop {
 
 const OpenNetworkNotProven = "Runtime isolation — not proven: the commit declares network: open, so the services could reach outside the run and the seal probes did not run"
 
+func SkippedControlsNotProven(controls []string) string {
+	return "Isolation from outside — not proven against a working control: " + strings.Join(controls, ", ") +
+		" could not reach outside from this host, so the sealed failures of those attempts may come from the host; the host canary control still showed that the sealed network has no route off its subnet (seal.json; seal.strict in the hub config makes this an error)"
+}
+
 func unproven(in Inputs) (skipped, declared []string) {
 	skipped, declared = []string{}, []string{}
 	if in.Network == contract.NetworkOpen {
 		declared = append(declared, OpenNetworkNotProven)
+	}
+	if len(in.SkippedControls) > 0 {
+		declared = append(declared, SkippedControlsNotProven(in.SkippedControls))
 	}
 	if in.Manifest.Value != nil {
 		for _, s := range in.Manifest.Value.Stages {
