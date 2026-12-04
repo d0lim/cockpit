@@ -13,6 +13,7 @@ import (
 	"github.com/d0lim/cockpit/internal/hub/lifecycle"
 	"github.com/d0lim/cockpit/internal/hub/stages"
 	"github.com/d0lim/cockpit/internal/hub/store"
+	"github.com/d0lim/cockpit/internal/seal"
 	"github.com/d0lim/cockpit/internal/version"
 )
 
@@ -122,9 +123,14 @@ func sealStage(ctx context.Context, l *live) (outcome, error) {
 	if _, err := l.env.SealProbes(ctx); err != nil {
 		return outcome{}, err
 	}
-	if l.env.Loaded.Declaration.NetworkLevel() == contract.NetworkOpen {
+	skipped := seal.SkippedControls(l.env.Probes)
+	switch {
+	case l.env.Loaded.Declaration.NetworkLevel() == contract.NetworkOpen:
 		l.say("network open: the probes did not run, and the report lists runtime isolation as not proven")
-	} else {
+	case len(skipped) > 0:
+		l.h.o.Log.Warn("a seal control did not reach outside and was skipped", "run", l.id, "controls", skipped)
+		l.say("sealed: the four probes failed on the sealed network and the host canary control succeeded on egress; " + seal.SkipNote(skipped))
+	default:
 		l.say("sealed: the four probes failed on the sealed network and succeeded on egress")
 	}
 	return outcome{event: lifecycle.Sealed}, nil

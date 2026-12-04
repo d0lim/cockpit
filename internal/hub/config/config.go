@@ -28,10 +28,15 @@ type Limits struct {
 	Slots      int
 }
 
+type Seal struct {
+	Strict bool
+}
+
 type Config struct {
 	AllowedRepositories []string
 	Limits              Limits
 	ReservedPorts       []PortRange
+	Seal                Seal
 }
 
 func Defaults() Limits {
@@ -45,7 +50,10 @@ func (l Limits) PortEnd() int {
 type file struct {
 	AllowedRepositories []string        `yaml:"allowedRepositories"`
 	ReservedPorts       []portRangeFile `yaml:"reservedPorts"`
-	Limits              struct {
+	Seal                struct {
+		Strict bool `yaml:"strict"`
+	} `yaml:"seal"`
+	Limits struct {
 		KeptPool   *int `yaml:"keptPool"`
 		RunningCap *int `yaml:"runningCap"`
 		QueueCap   *int `yaml:"queueCap"`
@@ -122,7 +130,7 @@ func Parse(data []byte) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return Config{AllowedRepositories: repos, Limits: limits, ReservedPorts: reserved}, nil
+	return Config{AllowedRepositories: repos, Limits: limits, ReservedPorts: reserved, Seal: Seal{Strict: raw.Seal.Strict}}, nil
 }
 
 func repositories(entries []string) ([]string, error) {

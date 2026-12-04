@@ -54,6 +54,7 @@ type Env struct {
 	Probes       []seal.Result
 	Limits       Limits
 	ListenCanary CanaryListener
+	Strict       bool
 	Now          func() time.Time
 	Log          func(line string)
 }
@@ -147,7 +148,7 @@ func (e *Env) WriteRunFiles() error {
 func failures(results []seal.Result, inconclusive bool) string {
 	var out []string
 	for _, r := range results {
-		if !r.OK && r.Inconclusive == inconclusive {
+		if !r.OK && !r.Skipped && r.Inconclusive == inconclusive {
 			out = append(out, r.Name+": "+r.Detail)
 		}
 	}
@@ -165,7 +166,7 @@ func sealFailure(what string, results []seal.Result) error {
 }
 
 func (e *Env) WriteSeal() error {
-	return seal.Write(e.Root, seal.Report{Network: e.Loaded.Declaration.NetworkLevel(), Static: e.Static, Probes: e.Probes}, e.Now(), e.Mask)
+	return seal.Write(e.Root, seal.Report{Network: e.Loaded.Declaration.NetworkLevel(), Strict: e.Strict, Static: e.Static, Probes: e.Probes}, e.Now(), e.Mask)
 }
 
 func (e *Env) SealStatic(ctx context.Context) error {

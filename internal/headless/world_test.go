@@ -88,12 +88,17 @@ func runFakeIn(ctx context.Context, t *testing.T, project string, f *fakedocker.
 
 func runFakeLimited(ctx context.Context, t *testing.T, project string, f *fakedocker.Fake, opts Options, limits hubstages.Limits) (int, string) {
 	t.Helper()
+	return runFakeAt(ctx, t, project, f, opts, limits, t.TempDir())
+}
+
+func runFakeAt(ctx context.Context, t *testing.T, project string, f *fakedocker.Fake, opts Options, limits hubstages.Limits, home string) (int, string) {
+	t.Helper()
 	opts.Project = project
 	var out bytes.Buffer
 	code := Run(ctx, opts, Deps{
 		Docker:       f.For(procgroup.Hooks{}),
 		EnsureImage:  func(context.Context) (runnerbin.Image, error) { return fakeImage, nil },
-		Home:         t.TempDir(),
+		Home:         home,
 		Out:          &out,
 		Free:         func(int) bool { return true },
 		TempDir:      t.TempDir(),

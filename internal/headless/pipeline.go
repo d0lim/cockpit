@@ -185,6 +185,7 @@ func (r *run) prepare(ctx context.Context) bool {
 		if err != nil {
 			return "", err
 		}
+		r.env.Strict = cfg.Seal.Strict
 		r.base, err = FreeBlock(cfg, r.deps.Free)
 		slot := (r.base - cfg.Limits.PortBase) / compose.PortWidth
 		r.meta.Slot = &slot

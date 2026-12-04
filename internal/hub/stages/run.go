@@ -30,7 +30,7 @@ func ProbeRunner(p compose.Project) seal.RunProbe {
 
 type CanaryListener func(port int) (*seal.Canary, error)
 
-func Probe(ctx context.Context, p compose.Project, base int, listen CanaryListener) ([]seal.Result, int, error) {
+func Probe(ctx context.Context, p compose.Project, base int, listen CanaryListener, strict bool) ([]seal.Result, int, error) {
 	if listen == nil {
 		listen = seal.ListenCanary
 	}
@@ -39,7 +39,7 @@ func Probe(ctx context.Context, p compose.Project, base int, listen CanaryListen
 		return nil, 0, err
 	}
 	defer canary.Close()
-	results := seal.Probes(ctx, ProbeRunner(p), canary, compose.CanaryPort(base))
+	results := seal.Probes(ctx, ProbeRunner(p), canary, compose.CanaryPort(base), strict)
 	return results, canary.Accepted(), nil
 }
 
@@ -50,7 +50,7 @@ func (e *Env) SealProbes(ctx context.Context) (int, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, e.Limits.Call)
 	defer cancel()
-	results, accepted, err := Probe(ctx, e.Project, e.Base, e.ListenCanary)
+	results, accepted, err := Probe(ctx, e.Project, e.Base, e.ListenCanary, e.Strict)
 	if err != nil {
 		return 0, err
 	}

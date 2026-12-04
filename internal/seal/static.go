@@ -18,6 +18,7 @@ type Result struct {
 	Name         string
 	OK           bool
 	Inconclusive bool
+	Skipped      bool
 	Command      string
 	Expected     string
 	Detail       string
